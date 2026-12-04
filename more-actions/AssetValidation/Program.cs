@@ -143,16 +143,19 @@ namespace UnityEngine
         public bool SetData(float[] data,int frameOffset){Boundary.UnityCall();MaxTransfer=Math.Max(MaxTransfer,data.Length);Array.Copy(data,0,Data,frameOffset*Channels,data.Length);return true;}
         public bool LoadAudioData()=>true;
     }
-    public sealed class AnimationClip : Object { public float length=1; public HideFlags hideFlags;public bool isHumanMotion; }
+    public sealed class AnimationClip : Object { public float length=1; public HideFlags hideFlags;public bool isHumanMotion,legacy; }
     public sealed class AssetBundle
     {
         public static AssetBundle LoadFromFile(string path){Boundary.UnityCall();return new();}
+        public string[] GetAllAssetNames()=>[];
         public T LoadAsset<T>(string path) where T:new()=>new(); public void Unload(bool all){}
     }
 }
 namespace SFM.Actions
 {
-    public sealed class ActionDefinition {public string Id,AudioFile,AudioPath,AudioAsset="",BundlePath="",ClipAsset="",ResolvedIkuClipAsset;public IActionSource RuntimeSource;}
+    public sealed class BreastSizeClips { public string SmallClip,BigClip; public float[] Thresholds {get;set;} }
+    public sealed class ActionVariantsDefinition { public Dictionary<string,BreastSizeClips> BreastSize {get;set;} = new(); public string[] AlternateClips {get;set;} = []; }
+    public sealed class ActionDefinition {public string Id,AudioFile,AudioPath,AudioAsset="",BundlePath="",ClipAsset="",ResolvedIkuClipAsset;public IActionSource RuntimeSource;public ActionVariantsDefinition Variants;}
     public static class ActionRegistry
     {
         static ActionDefinition[] items=[];public static int Revision;

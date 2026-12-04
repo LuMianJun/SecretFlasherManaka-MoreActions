@@ -45,6 +45,7 @@ internal static class ReplacementService
         var candidates=new List<(ActionDefinition Definition,string Slot,string Group)>();
         foreach(var definition in ActionRegistry.GetAll())
         {
+            if(definition.RequiresSitting)continue;
             var name=ReplacementName(definition);
             if(name==null)continue;
             if(slots.Contains(name)){candidates.Add((definition,name,SourceGroup(definition)));continue;}
@@ -86,7 +87,7 @@ internal static class ReplacementService
     internal static AnimationClip ResolveClip(string id,string slot)
     {
         var definition=id==null?null:ActionRegistry.Get(id);
-        if(definition==null)return null;
+        if(definition==null||definition.RequiresSitting)return null;
         if(definition.RuntimeSource is AnimatorActionSource imported)
             return string.Equals(imported.ClipName,slot,StringComparison.Ordinal)?imported.Clip:null;
         try

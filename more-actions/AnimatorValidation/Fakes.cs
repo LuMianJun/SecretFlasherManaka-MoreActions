@@ -28,6 +28,7 @@ namespace UnityEngine
     public enum AnimatorCullingMode { AlwaysAnimate,CullUpdateTransforms,CullCompletely }
     public sealed class Animator
     {
+        public float GetFloat(string name) => 0f;
         public Avatar avatar;RuntimeAnimatorController controller;public int ControllerAssignments;
         public RuntimeAnimatorController runtimeAnimatorController {get=>controller;set{if(!ReferenceEquals(controller,value))ControllerAssignments++;controller=value;}}
         public bool enabled=true,isInitialized=true,applyRootMotion,fireEvents=true;public AnimatorCullingMode cullingMode;
@@ -84,7 +85,11 @@ namespace UnityEngine.Playables
 {
     public enum DirectorUpdateMode { Manual }
     public sealed class GraphState { public bool Valid=true,Manual,Playing;public int Evaluations;public double Time;public UnityEngine.Animator Target; }
-    public struct PlayableHandle { public GraphState State;public static void SetDuration_Injected(ref PlayableHandle handle,double value){}public static void SetTime_Injected(ref PlayableHandle handle,double value)=>handle.State.Time=value;public static void SetDone_Injected(ref PlayableHandle handle,bool value){} }
+    public struct PlayableHandle { public GraphState State;
+        public static void SetInputCount_Injected(ref PlayableHandle handle,int count){}
+        public static void SetInputWeightFromIndex_Injected(ref PlayableHandle handle,int index,float weight){}
+        public static void SetSpeed_Injected(ref PlayableHandle handle,double speed){}
+        public static void SetDuration_Injected(ref PlayableHandle handle,double value){}public static void SetTime_Injected(ref PlayableHandle handle,double value)=>handle.State.Time=value;public static void SetDone_Injected(ref PlayableHandle handle,bool value){} }
     public struct PlayableOutputHandle { public GraphState State;public static void SetSourcePlayable_Injected(ref PlayableOutputHandle handle,ref PlayableHandle target,int port){}public static void SetWeight_Injected(ref PlayableOutputHandle handle,float value){} }
     public struct PlayableGraph
     {
@@ -92,6 +97,7 @@ namespace UnityEngine.Playables
         public static void Create_Injected(string name,out PlayableGraph graph)=>graph=new(){State=Last=new()};
         public static void SetTimeUpdateMode_Injected(ref PlayableGraph graph,DirectorUpdateMode mode)=>graph.State.Manual=mode==DirectorUpdateMode.Manual;
         public static void Play_Injected(ref PlayableGraph graph)=>graph.State.Playing=true;
+        public static bool ConnectInternal_Injected(ref PlayableGraph graph,ref PlayableHandle source,int sourcePort,ref PlayableHandle target,int targetPort)=>true;
         public static bool IsValid_Injected(ref PlayableGraph graph)=>graph.State?.Valid==true;
         public static void Destroy_Injected(ref PlayableGraph graph)=>graph.State.Valid=false;
         public static void Evaluate_Injected(ref PlayableGraph graph,float delta){if(FailEvaluation)throw new Exception("native evaluation failed");graph.State.Evaluations++;graph.State.Time+=delta;}
@@ -99,6 +105,11 @@ namespace UnityEngine.Playables
 }
 namespace UnityEngine.Animations
 {
+    public struct AnimationMixerPlayable
+    {
+        public static bool CreateHandleInternal_Injected(ref UnityEngine.Playables.PlayableGraph graph,ref UnityEngine.Playables.PlayableHandle handle)
+        { handle=new(){State=graph.State}; return true; }
+    }
     public struct AnimationClipPlayable
     {
         public UnityEngine.Playables.PlayableHandle m_Handle;
@@ -125,10 +136,15 @@ namespace UnityEngine.Animations
 }
 namespace SFM.Actions
 {
+    public sealed class ActionVariantsDefinition { public string IkuClipAsset { get; set; } }
     public sealed class ActionDefinition
     {
+        public float StateSpeed { get; set; } = 1f;
+        public bool UseMotionSpeedScale { get; set; }
         public string Id {get;set;} public string DisplayName {get;set;} public string Description {get;set;} public string ProviderId {get;set;}
-        public bool Loop {get;set;} public bool ShowInRing {get;set;}=true;
+        public bool Loop {get;set;} public bool ShowInRing {get;set;}=true; public bool RequiresSitting {get;set;}
+        public string IkuClipAsset {get;set;} public ActionVariantsDefinition Variants { get; set; }
+        internal string EffectiveIkuClipAsset => string.IsNullOrWhiteSpace(Variants?.IkuClipAsset) ? IkuClipAsset : Variants.IkuClipAsset;
         public string Bundle {get;set;} public string BundlePath {get;set;} public string ClipAsset {get;set;} public IActionSource RuntimeSource {get;set;}
     }
     public static class ActionRegistry
@@ -217,4 +233,18 @@ namespace Il2CppInterop.Runtime
     public static class Il2CppClassPointerStore<T> { public static IntPtr NativeClassPtr=new(1); }
 }
 
-namespace SFM.Actions { public static class ActionConfiguration { public static ActionDefinition Parse(string json)=>System.Text.Json.JsonSerializer.Deserialize<ActionDefinition>(json,new System.Text.Json.JsonSerializerOptions{PropertyNameCaseInsensitive=true}); } }
+namespace SFM.Actions
+{
+    public static class ActionConfiguration
+    {
+        public static ActionDefinition Parse(string json) =>
+            Parse(System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(json));
+
+        public static ActionDefinition Parse(System.Text.Json.JsonElement root, System.Text.Json.JsonElement? authored = null) =>
+            System.Text.Json.JsonSerializer.Deserialize<ActionDefinition>(root,
+                new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        internal static Dictionary<string, System.Text.Json.JsonElement> ReadUnityFields(System.Text.Json.JsonElement root, string file) =>
+            root.EnumerateObject().ToDictionary(field => field.Name, field => field.Value, StringComparer.OrdinalIgnoreCase);
+    }
+}

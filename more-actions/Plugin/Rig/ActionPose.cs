@@ -22,6 +22,9 @@ internal sealed class ActionPose : IActionPose, IActionFacePose, IActionBodyPose
     bool restored;
     readonly bool nativeAnimator;
     AnimatorClipSampler sampler;
+    int clipIndex;
+    double clipOrigin, clipOffset;
+    double lastSessionTime, blendCycles;
     ActionBodyPoseLease body;
     ActionIkuPose iku;
     Vector3 worldHipOrigin;
@@ -79,7 +82,7 @@ internal sealed class ActionPose : IActionPose, IActionFacePose, IActionBodyPose
             if (nativeAnimator)
             {
                 rootBasis = liveRoot.transform.rotation;
-                try { sampler = new AnimatorClipSampler(proxy, target.GetComponent<Animator>(), action.Clip); }
+                try { sampler = new AnimatorClipSampler(proxy, target.GetComponent<Animator>(), action.Clip, alternates: action.AlternateClips, sizeBlends: action.SizeBlends); }
                 catch
                 {
                     // A failed graph constructor can also have failed its own
@@ -106,7 +109,7 @@ internal sealed class ActionPose : IActionPose, IActionFacePose, IActionBodyPose
             if (loaded.IkuClip != null)
             {
                 try { iku = new ActionIkuPose(target, loaded.IkuClip, bones); }
-                catch (Exception error) { ActionIkuAssets.Warn(loaded.Definition.Id, loaded.Definition.IkuClipAsset, error.Message); }
+                catch (Exception error) { ActionIkuAssets.Warn(loaded.Definition.Id, loaded.Definition.EffectiveIkuClipAsset, error.Message); }
             }
         }
         catch { Dispose(); throw; }
@@ -117,13 +120,56 @@ internal sealed class ActionPose : IActionPose, IActionFacePose, IActionBodyPose
         for (int i = 0; i < sampleNodes.Length; i++) { sampleNodes[i].localRotation = sampleNeutral[i]; sampleNodes[i].localPosition = samplePositions[i]; }
         foreach (var shape in morphs) shape.sample.SetBlendShapeWeight(shape.index, 0);
         if (sampler != null) sampler.Sample(time);
-        else action.Clip.SampleAnimation(proxy, time);
+        else ActiveClip.SampleAnimation(proxy, time);
+    }
+
+    internal bool HasAlternateClips => action.AlternateClips is { Length: > 0 };
+    AnimationClip ActiveClip => clipIndex == 0 ? action.Clip : action.AlternateClips[clipIndex - 1];
+
+    float ClipTime(double playbackTime, AnimationClip clip)
+    {
+        double time = Math.Max(0, playbackTime - clipOrigin + clipOffset);
+        return (float)(action.Definition.Loop ? time % clip.length : Math.Min(time, clip.length));
+    }
+
+    internal bool UsesBlendTiming => action.SizeBlends != null;
+
+    // Keep a monotonic action clock in main-clip seconds. When size or speed
+    // changes, only subsequent elapsed time advances at the new rate.
+    internal double MotionTime(double sessionTime)
+    {
+        if (!UsesBlendTiming) return sessionTime;
+        if (sessionTime > lastSessionTime)
+        {
+            double rate = sampler.CyclesPerSecond(ActiveClip.length);
+            blendCycles += (sessionTime - lastSessionTime) * rate;
+            lastSessionTime = sessionTime;
+        }
+        return (action.Definition.Loop ? blendCycles : Math.Min(1d, blendCycles)) * action.Duration;
+    }
+
+    internal string CycleClip(double playbackTime)
+    {
+        var previous = ActiveClip;
+        if (UsesBlendTiming) MotionTime(playbackTime);
+        else
+        {
+            clipOffset = ClipTime(playbackTime, previous) / previous.length;
+            clipOrigin = playbackTime;
+        }
+        clipIndex = (clipIndex + 1) % (action.AlternateClips.Length + 1);
+        var clip = ActiveClip;
+        if (!UsesBlendTiming) clipOffset *= clip.length;
+        sampler?.SelectClip(clipIndex);
+        return clip.name;
     }
 
     public bool Apply(float time)
     {
         if (liveRoot == null || proxy == null || action.Clip == null) return false;
-        Sample(Mathf.Clamp(time, 0, action.Duration));
+        float sampleTime = UsesBlendTiming ? Mathf.Clamp(time / action.Duration, 0f, 1f) * ActiveClip.length
+            : HasAlternateClips ? ClipTime(time, ActiveClip) : Mathf.Clamp(time, 0, action.Duration);
+        Sample(sampleTime);
         body?.ApplyBaseline();
         foreach (var bone in bones)
         {

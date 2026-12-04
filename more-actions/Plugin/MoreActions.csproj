@@ -66,8 +66,10 @@
     <Compile Include="UI/ActionSettingsApi.cs" />
     <Compile Include="Actions/ActionStats.cs" />
     <Compile Include="Rig/AnimatorClipSampler.cs" />
+    <Compile Include="Rig/BlendCycleTiming.cs" />
     <Compile Include="Native/CameraOffsetPatch.cs" />
     <Compile Include="Rig/FixedModelFace.cs" />
+    <Compile Include="Actions/ActionExpressionFile.cs" />
     <Compile Include="UI/GameAnimationNames.cs" />
     <Compile Include="Import/LoadedAction.cs" />
     <Compile Include="UI/MoreActionsSettingsPage.cs" />

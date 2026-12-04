@@ -62,8 +62,11 @@ try
     Check(!UnityActionIdentity.ForClip(root,pack,"Pose,variant").Contains(','),"Generated IDs cannot corrupt comma-delimited shortcuts");
     Reject(()=>UnityActionIdentity.ForClip(root,Path.GetDirectoryName(root),"Pose"),"Default IDs cannot escape the action root");
     File.Delete(Path.Combine(pack,"pose.action.json"));
-    File.WriteAllText(Path.Combine(pack,"explicit.action.json"),"{\"id\":\"stable-id\",\"displayName\":\"Custom name\",\"bundle\":\"pose.bundle\",\"clipAsset\":\"Pose\"}");
+    string explicitManifest = Path.Combine(pack, "explicit.action.json");
+    File.WriteAllText(explicitManifest, """{"id":"stable-id","displayName":"Custom name","bundle":"pose.bundle","clipAsset":"Pose","author":"Legacy author","notes":{"revision":1}}""");
     Check(ActionRegistry.LoadPacks(root,"unity")==1&&ActionRegistry.Get("stable-id").DisplayName=="Custom name","Explicit identity and display labels take priority");
+    Check(Plugin.LogSource.Warnings.Count(line => line.Contains("ACTION_PACK_UNKNOWN_FIELD") && line.Contains(explicitManifest)) == 2,
+        "Explicit packs warn for both unknown fields and keep importing");
     ActionRegistry.UnregisterProvider("unity");
     Check(ActionRegistry.Get("legacy-unity-id")==null,"Provider removal also removes legacy aliases");
     File.Delete(Path.Combine(pack,"explicit.action.json"));File.Delete(Path.Combine(pack,"pose.bundle"));Directory.Delete(pack);
@@ -83,6 +86,28 @@ try
     Check(cat.Loop&&cat.PoseMission&&cat.Stats.EcstasyPerSecond==.1f,"Minimal CatPose config inherits looping, identity and native clip display name");
     Check(sign.Loop&&sign.PoseMission&&sign.Stats.CanStartPee==true,"Minimal V-sign config retains independent pee and pose flags");
     Check(ActionConfiguration.Parse("{\"stats\":{\"ecstasyPerSecond\":0.03},\"ecstasyPerSecond\":0.1}").Stats.EcstasyPerSecond==.1f,"Flat stat parameters override their legacy nested equivalent");
+    string automaticManifest = Path.Combine(samples, "catpose.action.json");
+    var defaults = new ActionDefinition { Id = "Actions/legacy", DisplayName = "Legacy", Loop = true };
+    File.WriteAllText(automaticManifest, """{"author":"Legacy author","stateSpeed":1.2}""");
+    var legacy = UnityActionOverrides.Apply(defaults, UnityActionOverrides.Read(Path.Combine(samples, "catpose")));
+    Check(legacy.Loop && legacy.StateSpeed == 1.2f,
+        "Automatic import keeps known settings alongside unknown legacy metadata");
+    Check(Plugin.LogSource.Warnings.Any(line => line.Contains(automaticManifest) && line.Contains("field=author")),
+        "Automatic import logs the unknown key and source file");
+    foreach (var (configuration, detail) in new[]
+    {
+        ("""{"author":"legacy","stateSpeed":"fast"}""", "known field with wrong type"),
+        ("""{"author":"legacy","stateSpeed":0}""", "known field outside the valid range"),
+        ("""{"author":"legacy","loop":true,"Loop":false}""", "duplicate known field")
+    })
+    {
+        File.WriteAllText(automaticManifest, configuration);
+        Reject(() =>
+        {
+            var invalid = UnityActionOverrides.Apply(defaults, UnityActionOverrides.Read(Path.Combine(samples, "catpose")));
+            ActionRegistry.RegisterRuntime(invalid, source, samples, "invalid");
+        }, "Automatic import rejects " + detail);
+    }
     ActionRegistry.UnregisterProvider("samples");
     foreach(var file in Directory.GetFiles(samples))File.Delete(file);Directory.Delete(samples);
     Console.WriteLine("PASS " + count + " assertions: runtime registration, audio paths, snapshots, invalid packs, native restrictions, provider cleanup");
@@ -97,7 +122,11 @@ sealed class Source(float duration) : IActionSource
 namespace UnityEngine { public sealed class GameObject {} public struct Vector3 { public float x,y,z; } }
 namespace SFM.Actions
 {
-    public sealed class Logger { public void LogWarning(string message) {} }
+    public sealed class Logger
+    {
+        public List<string> Warnings { get; } = new();
+        public void LogWarning(string message) => Warnings.Add(message);
+    }
     public static class Plugin { public static Logger LogSource = new(); }
     public sealed class ActionDriver { public static ActionDriver Current; public void Request(string id) {} public void Stop(string reason) {} }
 }

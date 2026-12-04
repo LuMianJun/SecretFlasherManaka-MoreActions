@@ -19,6 +19,7 @@
     <Compile Include="../Plugin/Playback/MmdAdditionalTracks.cs" Link="production/MmdAdditionalTracks.cs" />
     <Compile Include="../../more-actions/Plugin/Rig/MotionRig.cs" Link="production/MotionRig.cs" />
     <Compile Include="../../more-actions/Plugin/Rig/FixedModelFace.cs" Link="production/FixedModelFace.cs" />
+    <Compile Include="../../more-actions/Plugin/Actions/ActionExpressionFile.cs" Link="ActionExpressionFile.cs" />
     <Compile Include="../../more-actions/Plugin/Rig/ActionFaceMorphLayer.cs" Link="production/ActionFaceMorphLayer.cs" />
     <Compile Include="../../more-actions/Plugin/Rig/ActionBodyPoseLease.cs" Link="production/ActionBodyPoseLease.cs" />
     <Compile Include="../../more-actions/Plugin/Actions/ActionPolicy.cs" Link="production/ActionPolicy.cs" />

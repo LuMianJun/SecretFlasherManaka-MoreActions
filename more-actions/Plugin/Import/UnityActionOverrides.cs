@@ -8,19 +8,45 @@ namespace SFM.Actions;
 
 internal static class UnityActionOverrides
 {
-    internal static string Read(string bundle)
+    internal static string Read(string bundle, bool singleBundleInFolder = true)
     {
-        string exact=bundle+".action.json";
-        string shortName=Path.Combine(Path.GetDirectoryName(bundle),Path.GetFileNameWithoutExtension(bundle)+".action.json");
-        string file=File.Exists(exact)?exact:File.Exists(shortName)?shortName:null;
-        if(file==null)return null;
-        string json=File.ReadAllText(file);
-        using var doc=JsonDocument.Parse(json);
-        if(doc.RootElement.ValueKind!=JsonValueKind.Object)throw new ArgumentException("Action options must be an object");
-        foreach(var field in doc.RootElement.EnumerateObject())
-            if(field.Name.Equals("bundle",StringComparison.OrdinalIgnoreCase)||field.Name.Equals("clipAsset",StringComparison.OrdinalIgnoreCase))
-                return null; // Explicit resource manifests retain their existing loading path.
-        return json;
+        string directory = Path.GetDirectoryName(bundle);
+        string exact = bundle + ".action.json";
+        string shortName = Path.Combine(directory, Path.GetFileNameWithoutExtension(bundle) + ".action.json");
+        string namedPath = File.Exists(exact) ? exact : shortName;
+        string named = ReadOptions(namedPath);
+        string folderPath = Path.Combine(directory, "action.json");
+        if (!File.Exists(folderPath)) return named;
+
+        string folder;
+        try { folder = ReadOptions(folderPath); }
+        catch (Exception error) when (named != null && (error is JsonException or IOException or ArgumentException))
+        {
+            Plugin.LogSource?.LogWarning($"ACTION_BUNDLE_OPTIONS_IGNORED file={folderPath} using={namedPath} reason={error.Message}");
+            return named;
+        }
+        if (folder == null) return named;
+        if (named != null)
+        {
+            Plugin.LogSource?.LogWarning($"ACTION_BUNDLE_OPTIONS_IGNORED file={folderPath} using={namedPath} bundle={bundle}");
+            return named;
+        }
+        if (!singleBundleInFolder)
+            throw new ArgumentException($"Ambiguous {folderPath}: multiple automatic bundles; use {exact} or an explicit bundle and clipAsset");
+        return folder;
+    }
+
+    static string ReadOptions(string path)
+    {
+        if (!File.Exists(path)) return null;
+        string json = File.ReadAllText(path);
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            throw new ArgumentException("Action options must be an object: " + path);
+        foreach (var field in doc.RootElement.EnumerateObject())
+            if (field.Name.Equals("bundle", StringComparison.OrdinalIgnoreCase) || field.Name.Equals("clipAsset", StringComparison.OrdinalIgnoreCase))
+                return null;
+        return JsonSerializer.Serialize(ActionConfiguration.ReadUnityFields(doc.RootElement, path));
     }
 
     internal static ActionDefinition Apply(ActionDefinition defaults,string json)
@@ -36,6 +62,8 @@ internal static class UnityActionOverrides
             if(!seen.Add(field.Name))throw new ArgumentException("Duplicate action option: "+field.Name);
             merged[field.Name]=field.Value;
         }
-        return ActionConfiguration.Parse(JsonSerializer.Serialize(merged));
+        var definition=ActionConfiguration.Parse(JsonSerializer.SerializeToElement(merged),overlay.RootElement);
+        if(definition.RequiresSitting&&!seen.Contains(nameof(ActionDefinition.ShowInRing)))definition.ShowInRing=true;
+        return definition;
     }
 }

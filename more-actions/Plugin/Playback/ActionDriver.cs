@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEngine;
 using ExposureUnnoticed2.Object3D.Player.Scripts;
 using ExposureUnnoticed2.Object3D.IngameManager;
+using ExposureUnnoticed2.Object3D.ScenePlops.ChairSitController;
 using ExposureUnnoticed2.Object3D.Camera;
 using ExposureUnnoticed2.ObjectUI.InGame.RingMenu;
 using ExposureUnnoticed2.ObjectUI.InGame.MessagePanel;
@@ -17,6 +18,8 @@ public sealed partial class ActionDriver : MonoBehaviour
 {
     public ActionDriver(IntPtr pointer) : base(pointer) { }
     internal static ActionDriver Current;
+    // PlayerAction uses these exposure flags when admitting and maintaining ChikubiRotate.
+    const int FrontExposureMask = 0x2A;
     [HideFromIl2Cpp]
     internal PlayerController Owner { get; private set; }
     [HideFromIl2Cpp]
@@ -88,10 +91,17 @@ public sealed partial class ActionDriver : MonoBehaviour
     {
         if (externalAction is { } external) return TryGetExternalStats(external, state, out values);
         values = default;
-        if (session.Stopping || !Owns(state) || Owner != PlayerController.Instance || !Owner.gameObject.activeInHierarchy
+        if (state == null || session.Stopping || !Owns(state) || Owner != PlayerController.Instance || !Owner.gameObject.activeInHierarchy
             || !session.Clock.HasStarted(AudioSettings.dspTime) || session.Clock.Paused || Time.timeScale <= 0 || Time.deltaTime <= 0
-            || state.CurrentAction == null || (int)state.CurrentAction.Type != -1 || (int)state.CurrentState != 0
+            || state.CurrentAction == null || (int)state.CurrentState != 0
             || state.IsEcstasyMotion || ActionRegistry.Get(Definition.Id) != Definition) return false;
+        if (Definition.RequiresSitting)
+        {
+            if (session.Stats == ActionStatValues.Empty && !Definition.PoseMission) return false;
+            if (NativeOperationInputBlocked || RingMenuParentView.Instance?.IsOpenRing == true
+                || Reason(Definition, Owner, uiOpen: false) != null) return false;
+        }
+        else if (state.CurrentAction.Type != ActionType.None) return false;
         values = session.Stats; return true;
     }
     [HideFromIl2Cpp]
@@ -156,6 +166,14 @@ public sealed partial class ActionDriver : MonoBehaviour
     bool NativeOperationInputBlocked => PlayerInputBlocked || InGameUiManager.Instance?.IsOpenSomeUi == true;
 
     [HideFromIl2Cpp]
+    double AdvanceMotionClock(double now)
+    {
+        double rate = Definition.StateSpeed;
+        if (Definition.UseMotionSpeedScale) rate *= Owner.Pca.Animator.GetFloat("MotionSpeedScale");
+        return session.Clock.AdvanceMotion(now, rate);
+    }
+
+    [HideFromIl2Cpp]
     void SyncPause(double? dspTime = null)
     {
         if (!Playing) return;
@@ -179,13 +197,31 @@ public sealed partial class ActionDriver : MonoBehaviour
         && (int)state.CurrentAction.Type >= 50000 && (int)state.CurrentAction.Type < 60001 && !state.IsGamanBaibu;
 
     [HideFromIl2Cpp]
+    internal static bool CanListSeatedActions(PlayerStateModel state)
+        => state?.CurrentAction?.Type == ActionType.SitDown && state.LastChairSitController != null
+            && (state.TransAction == ActionType.None || state.TransAction == ActionType.SitDown);
+
+    [HideFromIl2Cpp]
+    internal static ChairSitController NativeSeatedChair(PlayerStateModel state)
+        => state != null && state.IsSit && !state.IsCrouch && state.CurrentAction?.Type == ActionType.SitDown
+            && state.TransAction == ActionType.None ? state.LastChairSitController : null;
+
+    [HideFromIl2Cpp]
+    bool PlaybackWasDisplaced(PlayerController player) => !Definition.RequiresSitting
+        && (player.transform.position - session.ExpectedPosition).sqrMagnitude > 0.0004f;
+
+    [HideFromIl2Cpp]
     internal string Reason(ActionDefinition definition, PlayerController player, bool uiOpen, bool allowNativeExit = false,
         bool allowIku = false, bool providerHandlesMovement = false)
     {
         var state = player == null ? null : player.Pca?.PlayerState;
         var game = InGameManager.Instance;
         var temp = game == null ? null : game.TempInGameState;
-        bool skipPlayingAction = allowNativeExit && SwitchablePose(state);
+        var chair = definition.RequiresSitting ? NativeSeatedChair(state) : null;
+        if (definition.RequiresSitting && chair == null) return "sit first";
+        if (definition.RequiresSitting && Playing && Definition.RequiresSitting && session.SeatedChair != chair)
+            return "seat changed";
+        bool skipPlayingAction = chair != null || (allowNativeExit && SwitchablePose(state));
         // The Time Stop skill leaves the player active. Actual gameplay pauses are handled by SyncPause.
         var availability = new ActionAvailability(state?.CurrentAction != null, state != null && (int)state.CurrentState == 0,
             !skipPlayingAction && state?.CurrentAction != null && (int)state.CurrentAction.Type != -1, !allowIku && state != null && state.IsEcstasyMotion,
@@ -195,6 +231,12 @@ public sealed partial class ActionDriver : MonoBehaviour
             player == null || !player.gameObject.activeInHierarchy || temp == null || temp.IsGameOver || temp.IsPlayingSomePerformance);
         var reason = ActionPolicy.BlockReason(definition, availability);
         if (reason != null) return reason;
+        if (definition.RequiresFrontExposure)
+        {
+            var facade = PlayerFacade.Instance;
+            if (facade == null || ((int)facade.GetExposedBodyPartsByClothesAndCostume() & FrontExposureMask) == 0)
+                return "front covered";
+        }
         // The original gate also rejects its own IKU state; all other native
         // hand/posture/state conditions are already represented above.
         if (allowIku && state.IsEcstasyMotion) return null;
@@ -205,6 +247,7 @@ public sealed partial class ActionDriver : MonoBehaviour
     bool ObserveIku(bool uiOpen)
     {
         if (session.Iku != null) return true;
+        if (Definition.RequiresSitting) return false;
         var accessor = Owner?.Pca;
         if (session.Pose is not ActionPose pose || !pose.CanPlayIku || accessor?.PlayerState?.IsEcstasyMotion != true
             || Reason(Definition, Owner, uiOpen, allowIku: true) != null) return false;
@@ -216,7 +259,7 @@ public sealed partial class ActionDriver : MonoBehaviour
         try { session.FaceCamera.End(); }
         catch (Exception error) { Plugin.LogSource.LogWarning("ACTION_CAMERA_END_FAILED " + error.Message); }
         Plugin.LogSource.LogInfo(FormattableString.Invariant(
-            $"ACTION_IKU_BEGIN id={Definition.Id} asset={Definition.IkuClipAsset} mainSeconds={session.Clock.Elapsed(now):F6}"));
+            $"ACTION_IKU_BEGIN id={Definition.Id} asset={Definition.EffectiveIkuClipAsset} mainSeconds={session.Clock.Elapsed(now):F6}"));
         return true;
     }
 
@@ -287,11 +330,12 @@ public sealed partial class ActionDriver : MonoBehaviour
     }
 
     [HideFromIl2Cpp]
-    bool PrepareNativeIdle(string id, int revision)
+    bool PrepareNativePose(ActionDefinition definition, string id, int revision)
     {
         var state = Owner.Pca.PlayerState; var animator = Owner.Pca.Animator;
         if (animator == null || !animator.enabled || !animator.isInitialized)
         { AbandonNativeExit("animator unavailable"); return false; }
+        if (definition.RequiresSitting) return NativeSeatedChair(state) != null;
         int type = (int)state.CurrentAction.Type;
         int layer = animator.GetLayerIndex("Action");
         if (layer < 0) throw new InvalidOperationException("Native Action animation layer missing");
@@ -371,10 +415,32 @@ public sealed partial class ActionDriver : MonoBehaviour
         bool nativeInput = !NativeOperationInputBlocked && (InputResolver.RingShortcutInput != RingMenuParentView.RingItemType.None
             || InputManager.IsDownFrame(InputManager.InputType.OpenClothesA) || InputManager.IsDownFrame(InputManager.InputType.OpenClothesB)
             || InputManager.IsDownFrame(InputManager.InputType.CloseClothesA) || InputManager.IsDownFrame(InputManager.InputType.Crouch)
-            || InputManager.IsDownFrame(InputManager.InputType.Interact) || InputManager.IsDownFrame(InputManager.InputType.DrinkWater)
+            || (InputManager.IsDownFrame(InputManager.InputType.Interact) && AlternateClipPose() == null)
+            || InputManager.IsDownFrame(InputManager.InputType.DrinkWater)
             || InputManager.IsDownFrame(InputManager.InputType.EyeMask));
-        if (reason != null || nativeInput || (player.transform.position - session.ExpectedPosition).sqrMagnitude > 0.0004f)
+        if (reason != null || nativeInput || PlaybackWasDisplaced(player))
             StopWithDiagnostics("before native update", reason ?? (nativeInput ? "native input" : "external displacement"));
+    }
+
+    [HideFromIl2Cpp]
+    ActionPose AlternateClipPose() => Playing && session.Iku == null && session.Pose is ActionPose { HasAlternateClips: true } pose
+        && RingMenuParentView.Instance?.IsOpenRing != true ? pose : null;
+
+    [HideFromIl2Cpp]
+    internal void HandleInteraction(InputResolver resolver, InputData input)
+    {
+        if (input == null || Owner == null || Owner != PlayerController.Instance ||
+            Owner.inputResolver?.Pointer != resolver.Pointer || NativeOperationInputBlocked) return;
+        var pose = AlternateClipPose();
+        if (pose == null) return;
+        if (input.JustInteract && session.InteractionFrame != Time.frameCount)
+        {
+            session.InteractionFrame = Time.frameCount;
+            string clip = pose.CycleClip(AdvanceMotionClock(AudioSettings.dspTime));
+            Plugin.LogSource.LogInfo("ACTION_VARIANT id=" + Definition.Id + " clip=" + clip);
+        }
+        input.JustInteract = false;
+        input.Interact = false;
     }
 
     [HideFromIl2Cpp]
@@ -416,7 +482,7 @@ public sealed partial class ActionDriver : MonoBehaviour
             AbandonNativeExit(reason);
             if (reason == "player unavailable") return;
             if (ShowNativePostureWarning(definition)) return;
-            if (definition.RequiresStanding && Owner?.Pca?.PlayerState?.IsSit == true) return;
+            if (!definition.RequiresSitting && definition.RequiresStanding && Owner?.Pca?.PlayerState?.IsSit == true) return;
             NotifyBlocked(reason);
             return;
         }
@@ -425,19 +491,21 @@ public sealed partial class ActionDriver : MonoBehaviour
             if (!ActionAssets.TryGet(definition, out var loaded)) { requests.Request(id); return; }
             if (definition.RuntimeSource is IPreparedActionSource prepared && !prepared.IsPrepared(Owner.Pca.Animator.gameObject)) { requests.Request(id); return; }
             if (loaded.Audio != null && loaded.Audio.loadState != AudioDataLoadState.Loaded) throw new Exception("Audio still loading; select the action again");
-            if (request != requestRevision || !PrepareNativeIdle(id, request)) return;
+            if (request != requestRevision || !PrepareNativePose(definition, id, request)) return;
             if (request != requestRevision || ActionRegistry.Get(id) != definition) return;
             var resolvedStats = NativeActionStats.Resolve(definition);
             int revision = ++session.Revision;
             var eventClip = loaded.Clip ?? (definition.RuntimeSource as IActionClipSource)?.Clip;
-            var embedded = definition.UseClipEvents && eventClip != null ? ClipActionEvents.Read(eventClip) : Array.Empty<ActionEventDefinition>();
+            var embedded = !definition.RequiresSitting && definition.UseClipEvents && eventClip != null
+                ? ClipActionEvents.Read(eventClip) : Array.Empty<ActionEventDefinition>();
             session.Events = new ActionEventRunner(definition, embedded, loaded.Duration,
                 () => IsCurrentEventPlayback(revision, loaded),
                 message => Plugin.LogSource.LogWarning("id=" + id + " " + message));
             var poseTimer = System.Diagnostics.Stopwatch.StartNew();
             session.Pose = loaded.CreatePose(Owner.Pca.Animator.gameObject);
-            if (session.Pose is IActionRootMotionPose moving && moving.HasRootMotion)
+            if (!definition.RequiresSitting && session.Pose is IActionRootMotionPose moving && moving.HasRootMotion)
                 session.RootMotion = new ActionRootMotion(Owner.Pca.CharacterController, Owner.transform, () => session.Revision == revision && Playing);
+            session.SeatedChair = definition.RequiresSitting ? NativeSeatedChair(Owner.Pca.PlayerState) : null;
             session.Clock.Start(AudioSettings.dspTime, loaded.Audio == null ? 0 : definition.AudioDelaySeconds); session.AudioPendingWhenPaused = false;
             if (loaded.Audio != null)
             {
@@ -462,8 +530,14 @@ public sealed partial class ActionDriver : MonoBehaviour
     void NotifyBlocked(string reason)
     {
         if (reason == "stand first" || reason == "player unavailable") return;
+        if (reason == "front covered")
+        {
+            MessagePanelView.AddMessage(Localizer.Trans("log_cant_by_expose_front"), MessagePanelView.MessageType.Caution);
+            return;
+        }
         bool chinese = GameState.OptionData != null && ((int)GameState.OptionData.Language == 2 || (int)GameState.OptionData.Language == 3);
-        string text = chinese ? reason switch { "handcuffed" => "佩戴手铐时无法执行这个动作。", "moving" => "请先停止移动。", "root motion blocked" => "动作走位受阻，已停止。", _ => "自定义动作暂时无法开始：" + reason } : "Custom action unavailable: " + reason;
+        string text = chinese ? reason switch { "handcuffed" => "佩戴手铐时无法执行这个动作。", "moving" => "请先停止移动。", "root motion blocked" => "动作走位受阻，已停止。", "sit first" => "请先在椅子上坐定。", _ => "自定义动作暂时无法开始：" + reason }
+            : reason == "sit first" ? "Sit down on a chair before starting this action." : "Custom action unavailable: " + reason;
         MessagePanelView.AddMessage(text, MessagePanelView.MessageType.Log);
     }
 
@@ -487,17 +561,22 @@ public sealed partial class ActionDriver : MonoBehaviour
         bool uiOpen = ui != null && ui.IsOpenSomeUi;
         bool iku = ObserveIku(uiOpen);
         string reason = Reason(Definition, Owner, uiOpen, allowIku: iku);
-        if (reason != null || (Owner.transform.position - session.ExpectedPosition).sqrMagnitude > 0.0004f) { StopWithDiagnostics("before pose", reason ?? "external displacement"); return; }
+        if (reason != null || PlaybackWasDisplaced(Owner)) { StopWithDiagnostics("before pose", reason ?? "external displacement"); return; }
         if (iku && ApplyIku()) return;
         double now = AudioSettings.dspTime;
-        double eventTime = session.Clock.Elapsed(now);
-        float time = (float)eventTime;
+        double elapsed = session.Clock.Elapsed(now);
         if (!session.Clock.HasStarted(now)) return;
+        var clipPose = session.Pose as ActionPose;
+        double motionElapsed = AdvanceMotionClock(now);
+        double eventTime = clipPose?.MotionTime(motionElapsed) ?? motionElapsed;
+        float time = (float)eventTime;
         int revision = session.Revision;
-        float duration = session.Clock.Duration(session.Action.Duration, session.Action.Audio == null ? 0 : session.Action.Audio.length);
-        bool finished = !session.Clock.Paused && !Definition.Loop && eventTime >= duration;
+        var audio = session.Action.Audio;
+        bool finished = !session.Clock.Paused && !Definition.Loop && eventTime >= session.Action.Duration &&
+            (audio == null || elapsed >= session.Clock.Duration(0, audio.length));
         float poseTime = Definition.Loop ? (float)(eventTime % session.Action.Duration) : Mathf.Min(time, session.Action.Duration);
-        if (!session.Pose.Apply(poseTime)) { StopWithDiagnostics("pose apply", "avatar disappeared"); return; }
+        float sampleTime = clipPose is { HasAlternateClips: true, UsesBlendTiming: false } ? time : poseTime;
+        if (!session.Pose.Apply(sampleTime)) { StopWithDiagnostics("pose apply", "avatar disappeared"); return; }
         if (!session.Clock.Paused) ActionPlaybackApi.SetRootCycleOffset(default);
         if (session.RootMotion != null && !session.Clock.Paused)
         {
@@ -527,8 +606,7 @@ public sealed partial class ActionDriver : MonoBehaviour
         if (Plugin.FollowCamera.Value && Definition.FollowFaceCamera)
             try { session.FaceCamera.RefreshAfterPose(); } catch (Exception e) { try { session.FaceCamera.End(); } catch { } Plugin.LogSource.LogWarning("ACTION_CAMERA_FAILED " + e.Message); }
         else session.FaceCamera.End();
-        double audioTime = eventTime - (session.Clock.AudioStartDsp - session.Clock.MotionStartDsp);
-        var audio = session.Action.Audio;
+        double audioTime = elapsed - (session.Clock.AudioStartDsp - session.Clock.MotionStartDsp);
         double? audioPosition = audio != null && audioTime >= 0 && audioTime < audio.length ? audioTime : null;
         ActionPlaybackApi.PublishPose(Definition.Id, Definition.Loop ? poseTime : eventTime, audioPosition);
         if (revision != session.Revision || !Playing) return;
@@ -594,7 +672,7 @@ public sealed partial class ActionDriver : MonoBehaviour
             try { if (session.Audio != null) session.Audio.Stop(); } catch (Exception e) { Plugin.LogSource.LogWarning("ACTION_AUDIO_END_FAILED " + e.Message); }
             session.Clock.Stop();
             try { previousEvents?.Close(completed); } catch (Exception e) { Plugin.LogSource.LogWarning("ACTION_EVENT_END_FAILED " + e.Message); }
-            session.Action = null; session.Pose = null; session.Iku = null; session.Events = null; session.RootMotion = null; session.Revision++;
+            session.Action = null; session.Pose = null; session.Iku = null; session.Events = null; session.RootMotion = null; session.SeatedChair = null; session.Revision++;
             try { previousPose?.Dispose(); } catch (Exception e) { Plugin.LogSource.LogWarning("ACTION_POSE_END_FAILED " + e.Message); }
             try { session.FaceCamera.End(); } catch (Exception e) { Plugin.LogSource.LogWarning("ACTION_CAMERA_END_FAILED " + e.Message); }
             if (previous != null)

@@ -15,7 +15,7 @@ internal static class ActionPackLoader
     {
         if (!Directory.Exists(directory)) return 0;
         var packs = new List<Pack>();
-        foreach (var file in Directory.GetFiles(directory, "*.action.json", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.Ordinal))
+        foreach (var file in UnityActionIdentity.FindManifests(directory).OrderBy(p => p, StringComparer.Ordinal))
         {
             try
             {
@@ -27,7 +27,7 @@ internal static class ActionPackLoader
                     ActionConfiguration.ValidateJson(doc.RootElement);
                     continue;
                 }
-                var definition=ActionConfiguration.Parse(doc.RootElement);
+                var definition=ActionConfiguration.ParseUnity(doc.RootElement,file);
                 bool Has(string name)=>doc.RootElement.EnumerateObject().Any(p=>p.Name.Equals(name,StringComparison.OrdinalIgnoreCase));
                 string clip=UnityActionIdentity.ClipKey(definition.ClipAsset);
                 if(!Has("id"))definition.Id=UnityActionIdentity.ForClip(directory,Path.GetDirectoryName(file),clip);
@@ -35,7 +35,7 @@ internal static class ActionPackLoader
                 var files=ActionDefinitionValidation.Validate(definition,Path.GetDirectoryName(file),null);
                 packs.Add(new Pack(file,definition,files.Bundle));
             }
-            catch (Exception e) { Plugin.LogSource?.LogWarning("ACTION_PACK_REJECTED file=" + Path.GetFileName(file) + " reason=" + e.Message); }
+            catch (Exception e) { Plugin.LogSource?.LogWarning("ACTION_PACK_REJECTED file=" + file + " reason=" + e.Message); }
         }
 
         var ikuOnly = FindIkuOnlyAssets(packs);
@@ -44,11 +44,18 @@ internal static class ActionPackLoader
         {
             var file = pack.File;
             var definition = pack.Definition;
-            if (ikuOnly.TryGetValue(pack.Bundle, out var reserved)
-                && reserved.Any(asset => ActionIkuAssets.Matches(asset, definition.ClipAsset)))
+            if (ikuOnly.TryGetValue(pack.Bundle, out var reserved))
             {
-                Plugin.LogSource?.LogWarning($"ACTION_IKU_ROLE_CONFLICT id={definition.Id} asset={definition.ClipAsset}; reserved for IKU");
-                continue;
+                var alternates = definition.Variants?.AlternateClips ?? Array.Empty<string>();
+                var sizeClips = definition.Variants?.BreastSize.Values.SelectMany(size => new[] { size.SmallClip, size.BigClip })
+                    ?? Enumerable.Empty<string>();
+                string conflict = reserved.FirstOrDefault(asset => ActionIkuAssets.Matches(asset, definition.ClipAsset) ||
+                    alternates.Concat(sizeClips).Any(reference => ActionIkuAssets.Matches(asset, reference)));
+                if (conflict != null)
+                {
+                    Plugin.LogSource?.LogWarning($"ACTION_IKU_ROLE_CONFLICT id={definition.Id} asset={conflict}; reserved for IKU");
+                    continue;
+                }
             }
             try
             {
@@ -60,7 +67,7 @@ internal static class ActionPackLoader
                 }
                 count++;
             }
-            catch (Exception e) { Plugin.LogSource?.LogWarning("ACTION_PACK_REJECTED file=" + Path.GetFileName(file) + " reason=" + e.Message); }
+            catch (Exception e) { Plugin.LogSource?.LogWarning("ACTION_PACK_REJECTED file=" + file + " reason=" + e.Message); }
         }
         return count;
     }
@@ -68,7 +75,7 @@ internal static class ActionPackLoader
     static Dictionary<string, HashSet<string>> FindIkuOnlyAssets(List<Pack> packs)
     {
         var result = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var group in packs.Where(p => !string.IsNullOrWhiteSpace(p.Definition.IkuClipAsset))
+        foreach (var group in packs.Where(p => !string.IsNullOrWhiteSpace(p.Definition.EffectiveIkuClipAsset))
                      .GroupBy(p => p.Bundle, StringComparer.OrdinalIgnoreCase))
         {
             AssetBundle bundle = null;
@@ -81,7 +88,7 @@ internal static class ActionPackLoader
                 foreach (var pack in group)
                 {
                     var definition = pack.Definition;
-                    var clip = ActionIkuAssets.Load(bundle, assets, definition.IkuClipAsset, definition.Id, out var path);
+                    var clip = ActionIkuAssets.Load(bundle, assets, definition.EffectiveIkuClipAsset, definition.Id, out var path);
                     if (clip == null) continue;
                     definition.ResolvedIkuClipAsset = path;
                     reserved.Add(path);
@@ -90,7 +97,7 @@ internal static class ActionPackLoader
             }
             catch (Exception error)
             {
-                foreach (var pack in group) ActionIkuAssets.Warn(pack.Definition.Id, pack.Definition.IkuClipAsset, error.Message);
+                foreach (var pack in group) ActionIkuAssets.Warn(pack.Definition.Id, pack.Definition.EffectiveIkuClipAsset, error.Message);
             }
             finally { if (bundle != null) bundle.Unload(true); }
         }

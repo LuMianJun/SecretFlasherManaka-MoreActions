@@ -5,11 +5,14 @@ namespace SFM.Actions
     public enum ActionBodyMask { FullBody,UpperBody,LowerBody }
     public sealed class ActionDefinition
     {
+        public string ExpressionFile { get; set; }
+        internal System.Collections.Generic.IReadOnlyDictionary<int, float> ExpressionWeights { get; set; }
         public string Id="compatibility",ProviderId="test";
         public ActionBodyMask BodyMask;
         public string[] BonePaths=[];
         public bool KeepGameExpressions=true,WriteHipTranslation=true,WriteFaceMorphs=true;
         public bool RequiresHands=true,RequiresStanding=true,Loop;
+        public bool RequiresSitting {get;set;}
     }
     public sealed class Logger
     {

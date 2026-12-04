@@ -8,6 +8,7 @@
     <Compile Include="../Plugin/Import/UnityActionOverrides.cs" Link="UnityActionOverrides.cs" />
     <Compile Include="../Plugin/Import/UnityActionIdentity.cs" Link="UnityActionIdentity.cs" />
     <Compile Include="../Plugin/Rig/AnimatorClipSampler.cs" Link="AnimatorClipSampler.cs" />
+    <Compile Include="../Plugin/Rig/BlendCycleTiming.cs" Link="BlendCycleTiming.cs" />
     <Compile Include="../Plugin/Api/RuntimeActionSource.cs" Link="RuntimeActionSource.cs" />
     <Compile Include="../Plugin/Import/LoadedAction.cs" Link="LoadedAction.cs" />
     <Compile Include="../Plugin/Import/ActionIkuAssets.cs" Link="ActionIkuAssets.cs" />

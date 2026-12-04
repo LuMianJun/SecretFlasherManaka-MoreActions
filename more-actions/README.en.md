@@ -1,8 +1,8 @@
 # More Actions configuration guide
 
-[简体中文](README.zh-CN.md) | English | [External API](API.en.md)
+[简体中文](README.zh-CN.md) | English | [External API](API.en.md) | [action.json structure](#actionjson-structure)
 
-Use Unity animation bundles to add radial-menu actions or replace native animations. Edit an action's `action.json` to add music or adjust its camera and stamina effects. Follow the [installation guide](../README.en.md#installation), then pick what you want to do from the quick start below.
+Use Unity animation bundles to add radial-menu actions or replace native animations. Edit an action's `action.json` to add music or adjust its camera and stamina effects.
 
 ## Quick start
 
@@ -15,7 +15,7 @@ Use Unity animation bundles to add radial-menu actions or replace native animati
 
 ### Add animation bundles
 
-Install More Actions from a Release as described on the [repository home](../README.en.md#installation). Exit the game, then place Unity animation bundles under `BepInEx/plugins/SFMMoreActions/Actions/`. Use a separate subfolder for each pack:
+Install BepInEx 6 IL2CPP and exit the game. Extract the archive into the folder containing `SecretFlasherManaka.exe` and merge the `BepInEx` folders. Place Unity animation bundles under `BepInEx/plugins/SFMMoreActions/Actions/`. Use a separate subfolder for each pack:
 
 ```text
 Actions/
@@ -48,6 +48,61 @@ When switching from a native pose that allows transitions, the player prepares t
 Opening a menu with Tab or Esc preserves the current action. If the menu pauses the game, the action, music, and camera pause together and resume when it closes.
 
 Actions with movement use the game's character controller and retain collision. An obstruction stops playback, and the character stays at the position actually reached. Hair, skirt, and other secondary physics remain under game control.
+
+### Seated actions
+
+Set `requirements.posture` to require a chair. This upper-body example keeps the native seated hips and legs.
+
+```json
+{
+  "requirements": { "posture": "NativeChair" },
+  "bodyMask": "UpperBody"
+}
+```
+
+Use the game's chair interaction and hold the common radial-menu key (**1** by default). The seated menu lists the new actions after the native commands as soon as it opens. Once the character is seated, select an action to play it. Use **Z / X** to change pages. Clips named after native animations can also be imported as standalone seated actions.
+
+`NativeChair` sets the playback requirement. Use `FullBody` (default) for a clip that animates the hips and legs, or narrow the selection with `LowerBody` or `bonePaths`. The player stays bound to the native seat. Standing up, changing seats, using a native seat interaction, or entering native climax ends the action. A one-shot ends with the clip. Select a looping action again to stop it.
+
+Once playback starts, the action can apply its configured effects while the player remains in the same chair. For example, `stats.ecstasyPerSecond` adds arousal during the seated action. Pausing the game or opening a game menu suspends these effects. They stop when the action ends. The game continues to absorb any bladder refill already queued.
+
+The player controller stays at the seat, and playback skips embedded clip events. If `bodyMask` and `bonePaths` include the hips and `writeHipTranslation` is on, Humanoid poses apply vertical hip movement to the model. Explicit Generic clips apply the sampled local hip offset on the game skeleton.
+
+Set `requirements.frontExposure` to `true` to use the native clothing and costume check. The game shows its usual message when the condition prevents playback. Covering up during playback ends the action.
+
+### Switch animation clips and apply expressions
+
+The example uses Nipple Play. Press F to switch between its two clips.
+
+```json
+{
+  "loop": true,
+  "variants": {
+    "alternateClips": ["assets/clips/eroaction_chikubilinearmiddle.anim"]
+  }
+}
+```
+
+With an explicit Unity `bundle` and `clipAsset`, press the native interaction key (**F** by default) to cycle from the main clip through its `variants.alternateClips` and back. Switching preserves the current normalized phase, then uses the cycle duration of the selected clip or size group. F switching requires `loop: true`. Choose either an IKU sub-clip or F switching for each action. Clips reserved for IKU anywhere in the same bundle cannot be used as alternates. Use clips with the same animation type. If the action controls the hips, set `writeHipTranslation` to `false` to keep switching from jumping to another motion trajectory.
+
+For explicit Humanoid actions, each key under `variants.breastSize` must match the main or an alternate clip reference. That clip supplies the middle pose. Supply the small and big clips from the same bundle.
+
+```json
+{
+  "clipAsset": "PoseMiddle",
+  "variants": {
+    "breastSize": {
+      "PoseMiddle": { "smallClip": "PoseSmall", "bigClip": "PoseBig", "thresholds": [-100, 0, 700] }
+    }
+  }
+}
+```
+
+The live Animator's `BreastSize` linearly blends adjacent sizes and clamps at either end. All three clips share the same normalized phase. The cycle duration is the weighted mean of the clip lengths divided by the playback rate. Each group requires three finite, strictly increasing `thresholds` in small, middle and big order. In the seated pack, Nipple Play uses `[-100, 1, 700]` for its `ChikubiRotate` clips and `[-100, 0, 700]` for its `ChikubiLinear` clips. Hand Bra (`Tebura`) uses `[-100, 100, 700]`. F switches the entire group. Omit `breastSize` to play single clips as usual.
+
+Set `stateSpeed` and `useMotionSpeedScale` at the top of `action.json` for a single clip, F-switchable clips, or size blends. The seated pack uses 1.3 and enables speed scaling for Nipple Play. Hand Bra uses the defaults. At a breast size of 350, Nipple Play's linear motion mixes the medium and large clips equally. At game speed 1 the result is about `(0.25 + 0.3667) / 2 / 1.3 = 0.2372` seconds per cycle.
+
+The player reads `expression.json` in the action folder automatically. To use a different filename, set `expressionFile` in `action.json`. See the [expression configuration guide](EXPRESSIONS.en.md).
 
 ### Replace native animations
 
@@ -90,7 +145,7 @@ Expression overlay preserves the character's customized face shape and returns e
 
 ### Bundle compatibility and import rules
 
-Use subdirectories to keep packs separate; identically named files in different directories are imported independently.
+Use subdirectories to keep packs separate. Files with the same name in different directories import independently. If a clip fails to load or register, for example because its action ID is already in use, the importer logs the clip and continues with the remaining clips in the bundle. If the bundle itself cannot be opened, the importer moves on to the next bundle. Unknown top-level Unity configuration fields produce an `ACTION_PACK_UNKNOWN_FIELD` warning and import continues. Known fields still undergo type, value, and duplicate checks.
 
 Place Unity AssetBundles containing AnimationClip (.anim) assets in the action directory and restart to import their clips automatically. Animation bundles supplied for AnimReplacer are compatible. Bundled controllers and OverrideController templates are not imported; only the animation bundles are needed. The original AnimReplacer DLL and hotkey configuration are optional. Ordinary `.anim` or FBX files must first be bundled for the game's skeleton.
 
@@ -118,8 +173,8 @@ Unity AssetBundle clips and their IDs are imported automatically. MMD also suppl
 | Import mode | Configuration | Default behavior |
 | --- | --- | --- |
 | Automatic Unity import | No JSON | Imports every clip, loops silently, and generates IDs. |
-| Automatic Unity import with overrides | Matching .action.json beside the bundle | Specify only changed fields; other values inherit automatic import. No ID, resource name, or loop field is required. |
-| Explicit Unity clip | Name.action.json with bundle and clipAsset | Imports only the specified clip; other fields use the defaults below. |
+| Automatic Unity import with overrides | `action.json` beside a single automatically imported bundle, or a bundle-matched `.action.json` | The settings apply to all clips in the bundle. Omitted fields retain their automatic import values. |
+| Unity explicit clip | `action.json` in the action folder, with `bundle` and `clipAsset`. Legacy `name.action.json` is also supported. | Imports only the named clip. |
 | MMD import | Optional action.json | Uses motion.vmd and any available BGM.wav/BGM.mp3 and camera.vmd. See the [MMD manual](../mmd/README.en.md). |
 
 Unity and MMD share playback, music, expression, body-scope, event, and native attribute settings. Resource fields differ: Unity uses bundle and clipAsset; MMD uses vmdFile, referencePose, and camera.
@@ -142,15 +197,15 @@ Legacy auto-generated IDs remain resolvable. Shortcut and replacement-source rec
 
 ### Configure JSON
 
-Put a matching configuration beside the bundle: catpose uses catpose.action.json; pose.bundle uses pose.bundle.action.json or pose.action.json, with the former taking priority. Specify only needed values. DisplayName/displayName are both accepted; omitting the field keeps the imported name.
+If a folder has one automatically imported bundle, put its overrides directly in `action.json`. For several bundles in one folder, use a matching filename for each bundle, such as `pose.bundle.action.json` or `pose.action.json`. A matching file takes priority over the folder shorthand. The full bundle filename takes priority over its stem. If multiple automatically imported bundles share a folder with a shorthand `action.json`, bundles with their own matching file use it. The importer skips the others because the shorthand target is ambiguous. Give each bundle a matching file or its own directory. A shorthand file with no automatically imported bundle logs `ACTION_BUNDLE_OPTIONS_UNBOUND`.
 
 For example, CatPose only needs:
 
 ```json
-{ "poseMission": true, "ecstasyPerSecond": 0.1 }
+{ "poseMission": true, "stats": { "ecstasyPerSecond": 0.1 } }
 ```
 
-A matching minimal configuration applies to every clip in its bundle. Resources, clip names, and IDs come from the loaded bundle, and looping defaults to true. To select a single clip explicitly, specify bundle and clipAsset:
+A shorthand configuration applies to every clip in its bundle. Each clip keeps its own imported name and ID and loops by default. To import a specific clip, supply `bundle` and `clipAsset`.
 
 ```json
 {
@@ -163,7 +218,63 @@ Inside MyPack, omitting id produces MyPack/Pose and omitting displayName display
 
 Once bundle and clipAsset are specified, that bundle uses explicit configuration. Create one configuration per desired clip and keep their IDs unique.
 
-Restart after editing. Field names are case-insensitive. Use double-quoted strings, numeric values for numbers, and true/false for switches. Keep explanations and comments outside the JSON file. **The tables below describe explicit-resource defaults; automatic import and matching minimal configurations default loop to true.**
+Restart after editing. Field names are case-insensitive. Write each field once. The importer reports unknown or duplicate top-level fields. Use double quotes for strings, numbers for numeric fields, and `true` or `false` for switches. **The tables below describe explicit-resource defaults; automatic import and matching minimal configurations default loop to true.**
+
+### action.json structure
+
+Defaults are shown for an explicit Unity manifest with `nativeKind` set to `"None"`. The example uses clip `Pose` in `MyPose/MyPose.bundle`. Omitting `id` and `displayName` generates the values shown. Omit `expressionFile` to discover the default file if present.
+
+```json
+{
+  "id": "MyPose/Pose",
+  "displayName": "Pose",
+  "description": "",
+  "bundle": "MyPose.bundle",
+  "clipAsset": "Pose",
+  "variants": {
+    "ikuClipAsset": "",
+    "alternateClips": [],
+    "breastSize": {}
+  },
+  "audioAsset": "",
+  "audioFile": "",
+  "audioDelaySeconds": 0,
+  "volume": 1,
+  "stateSpeed": 1,
+  "useMotionSpeedScale": false,
+  "loop": false,
+  "requirements": {
+    "posture": "Standing",
+    "requiresHands": true,
+    "frontExposure": false
+  },
+  "bodyMask": "FullBody",
+  "bonePaths": [],
+  "writeHipTranslation": true,
+  "writeFaceMorphs": true,
+  "keepGameExpressions": true,
+  "expressionFile": "expression.json",
+  "followFaceCamera": true,
+  "showInRing": true,
+  "nativeKind": "None",
+  "stats": {
+    "ecstasyPerSecond": 0,
+    "dokidokiAdd": 0,
+    "moisturePerSecond": 0,
+    "staminaPerSecond": 0,
+    "strange": 0,
+    "strangenessScale": 1,
+    "discomfort": 0,
+    "canStartPee": false
+  },
+  "poseMission": false,
+  "useClipEvents": true,
+  "events": [],
+  "onStart": [],
+  "onFinish": [],
+  "onCancel": []
+}
+```
 
 ### All action parameters
 
@@ -176,7 +287,9 @@ Restart after editing. Field names are case-insensitive. Use double-quoted strin
 | `description` | Empty string | Action note with no effect on playback; currently not displayed as a radial-menu description. |
 | `bundle` | Omitted for automatic import; required in explicit mode | AssetBundle path relative to this JSON. Any extension is accepted; ordinary .anim and FBX files cannot be used directly. |
 | `clipAsset` | Omitted for automatic import; required in explicit mode | AnimationClip asset name within the bundle: a resolvable short name or full asset path, such as Pose or assets/animations/pose.anim. Not a filesystem path. |
-| `ikuClipAsset` | Omitted | IKU clip for the current standalone Unity action. Use a unique clip name or a full asset path within the same AssetBundle. |
+| `variants.ikuClipAsset` | Omitted | IKU clip for the current standalone Unity action. Use a unique clip name or a full asset path within the same AssetBundle. |
+
+Use `variants.ikuClipAsset` in new packs. The top-level `ikuClipAsset` still works for existing packs. An omitted or empty nested value uses the top-level value. Conflicting nonempty references reject the action.
 
 The radial menu and global replacement browser hide successfully resolved IKU clips. Actions in the same bundle can share a clip. A minimal bundle configuration applies it to the bundle's other clips.
 
@@ -192,6 +305,8 @@ External file paths are relative to the JSON and restricted to its directory and
 | `audioAsset` | Empty string | Bundled AudioClip, available only with explicit bundle and clipAsset. Cannot coexist with a nonempty audioFile. For minimal configurations, use audioFile and set loop=false. |
 | `audioDelaySeconds` | 0 | Nonnegative delay, in seconds, before music starts after the character motion. Does not shift the motion or events; has no effect without music. |
 | `volume` | 1 | Per-action music multiplier, from 0 to 1, also affected by plugin and game volumes. A value of 0 mutes configured music; it does not remove it. |
+| `stateSpeed` | `1` | Base motion rate. Use a positive finite number such as `1.5` for 1.5× playback. Timed events use motion time. Music plays at its original speed and `audioDelaySeconds` remains in real seconds. |
+| `useMotionSpeedScale` | `false` | Multiplies `stateSpeed` by the live Animator’s `MotionSpeedScale` to follow the game’s motion speed setting. In an external session, the provider controls playback speed. |
 | `loop` | false | Whether character motion loops. Explicit-resource actions play once by default; automatic import and matching parameter-only configurations loop by default. Music currently cannot loop: with true, omit audioFile/audioAsset. volume=0 does not bypass this restriction. |
 
 Play once with music:
@@ -240,10 +355,13 @@ Play only the head bone:
 
 | Parameter | Default | Meaning and limits |
 | --- | --- | --- |
-| `requiresHands` | true | Requires usable hands; native restrictions such as handcuffs apply. false is allowed only with bodyMask=LowerBody and writeFaceMorphs=false, and does not bypass other state checks. |
-| `requiresStanding` | true | Requires standing; crouching and sitting restrict playback. false removes only this requirement, without forcibly exiting special interactions or bypassing native state checks. |
+| `requirements.requiresHands` | true | Requires usable hands. `false` is allowed only with `bodyMask: "LowerBody"` and `writeFaceMorphs: false`. |
+| `requirements.posture` | `Standing` | `Standing` requires standing. `Any` relaxes the posture requirement. `NativeChair` requires sitting in a native chair. |
+| `requirements.frontExposure` | false | Requires front exposure according to the native clothing and costume check. |
 | `showInRing` | true | Shows a new action in the radial menu. Native replacement resources remain managed through the replacement page even if true. |
 | `followFaceCamera` | true | Allows native face-camera tracking, also requiring its global settings switch. Does not control MMD's supplied main camera or native replacement camera tracks. |
+
+Top-level `requiresHands`, `requiresStanding`, `requiresSitting`, and `requiresFrontExposure` remain supported. When combined with `requirements`, overlapping conditions must agree. External sessions use the caller's `TryBeginAction` requirements.
 
 A silent leg-only loop:
 
@@ -253,7 +371,7 @@ A silent leg-only loop:
   "clipAsset": "Pose",
   "loop": true,
   "bodyMask": "LowerBody",
-  "requiresHands": false,
+  "requirements": { "requiresHands": false },
   "writeFaceMorphs": false
 }
 ```
@@ -343,18 +461,18 @@ nativeKind values are case-sensitive:
 | Value | Native action used |
 | --- | --- |
 | None, Interaction | No additional values. |
-| Pose | HipShake |
-| Onani | OnaniNormal |
+| Pose | Butt Wiggle (`HipShake`) |
+| Onani | Masturbate (`OnaniNormal`) |
 | Dildo | UseDildoWallPussy1 |
 | DildoFella | UseDildoWallFella1 |
 | DildoWait | UseDildoWallWaitPussy |
-| SitDildo | SitDildo |
-| Sex | SexStandBack |
+| SitDildo | Dildo Masturbation (`SitDildo`) |
+| Sex | Standing Doggy Style (`SexStandBack`) |
 | Pee | PeeNormal |
 
 Presets read current master-data values for one representative action; other actions in the same category may differ. Urination permission, pose missions, bladder replenishment, and stamina consumption have separate fields.
 
-Prefer placing attribute fields at the JSON root, or use the stats object. Root-level fields take priority: ecstasyPerSecond=0 overrides the same field inside stats and disables this action's arousal contribution.
+For new packs, put attribute values and urination permission under `stats`. Keep `nativeKind` and `poseMission` at the root. Existing root-level attributes still work. If a field appears in both places, the root value wins, including `0` and `false`. Different values produce an `ACTION_STAT_OVERRIDE` warning.
 
 All attribute fields:
 
@@ -382,7 +500,7 @@ CatPose adds base arousal at 0.1/second and counts toward pose missions:
 ```json
 {
   "poseMission": true,
-  "ecstasyPerSecond": 0.1
+  "stats": { "ecstasyPerSecond": 0.1 }
 }
 ```
 
@@ -391,7 +509,7 @@ V-sign permits urination when the bladder contains liquid and counts toward pose
 ```json
 {
   "poseMission": true,
-  "canStartPee": true
+  "stats": { "canStartPee": true }
 }
 ```
 
@@ -403,6 +521,7 @@ Save these as catpose.action.json and v-sign.action.json beside their respective
 | --- | --- | --- |
 | bundle, clipAsset | Specifies playback resources. | Supplies candidates matched to native slots by actual clip name. |
 | id, displayName, description | Identifier and display metadata. | id stores the selected source; native animations retain localized names. |
+| `stateSpeed`, `useMotionSpeedScale` | Scale motion progress using the top-level settings. | The native state machine sets the playback rate. |
 | Music, delay, volume, loop | Uses the JSON settings. | Does not play JSON music separately; native state machines control looping. |
 | Body scope, translation, expressions, conditions, face camera | Controls standalone sampling and playback. | Uses native action behavior rather than JSON ownership rules. |
 | JSON events, useClipEvents | Handled by the plugin event scheduler. | JSON events do not run; native Animator and receivers handle embedded clip events. |
@@ -431,7 +550,7 @@ Global settings are in BepInEx/config/local.sfm.moreactions.cfg; action JSON sto
 - **Replacement not applied immediately:** close menus, exit the current action, stand up, and wait for native standing idle.
 - **Loop configuration fails:** check for configured audio. Muted audio still prevents looping.
 - **Hands do not meet or feet miss the floor:** skeleton proportions may differ; precise contact is not automatically adapted.
-- **Attributes do not change:** restart after JSON edits, check the matching configuration filename and supported fields, and inspect resolved values in ACTION_STATS. Native replacements use native attribute calculations.
+- **Attributes do not change:** restart after JSON edits, check which bundle the configuration applies to and which fields are supported, and inspect resolved values in `ACTION_STATS`. Native replacements use native attribute calculations.
 - **Urination or pose missions do not work:** urination requires liquid in the bladder and permission from the game. Pose missions require poseMission plus native exposure and mission-area conditions.
 - **Playback ends early:** native climax conditions or stamina exhaustion stop custom playback. Some actions may also stop early at certain shopping-mall locations, a known issue.
 
@@ -448,7 +567,7 @@ These two low-priority cases still need in-game reproduction.
 
 ### Upgrade compatibility
 
-- When upgrading from Seleka2-prefixed versions, run the installer to migrate actions and settings. It backs up and moves legacy DLLs while preserving existing SFM configuration. For manual upgrades, move old DLLs out first to prevent duplicate loading.
+- When upgrading from a Seleka2-prefixed version, back up your settings and actions, migrate the files you want to keep to the corresponding SFM locations, and move the old DLLs out of the plugin directory before starting the game.
 - When upgrading from a trial version using `BepInEx/plugins/AnimReplacer/`, move packs into `Actions/` and reselect replacements and radial shortcuts. `[LegacyAnimations] Directory` is inactive.
 - Choose replacement sources in this plugin. Original AnimReplacer selections are not imported automatically. A native animation should be replaced by one plugin.
 

@@ -16,7 +16,9 @@
     <Compile Include="../../more-actions/Plugin/Actions/ActionDefinition.cs" Link="ActionDefinition.cs" />
     <Compile Include="../../more-actions/Plugin/Actions/ActionDefinitionValidation.cs" Link="ActionDefinitionValidation.cs" />
     <Compile Include="../../more-actions/Plugin/Import/ActionPackLoader.cs" Link="ActionPackLoader.cs" />
+    <Compile Include="../../more-actions/Plugin/Import/ActionIkuAssets.cs" Link="ActionIkuAssets.cs" />
     <Compile Include="../../more-actions/Plugin/Actions/ActionRegistry.cs" Link="ActionRegistry.cs" />
+    <Compile Include="../../more-actions/Plugin/Actions/ActionExpressionFile.cs" Link="ActionExpressionFile.cs" />
     <Compile Include="../../more-actions/Plugin/Actions/ActionPolicy.cs" Link="ActionPolicy.cs" />
     <Compile Include="../../more-actions/Plugin/Api/ActionPlaybackApi.cs" Link="ActionPlaybackApi.cs" />
     <Compile Include="../../more-actions/Plugin/Playback/ActionRequestQueue.cs" Link="ActionRequestQueue.cs" />

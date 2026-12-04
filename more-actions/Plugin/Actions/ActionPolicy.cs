@@ -11,7 +11,11 @@ public static class ActionPolicy
         if (!state.Initialized || state.GameUnavailable) return "player unavailable";
         if (!state.Idle || state.NativeAction || state.Ecstasy || state.SexMode) return "native action/state active";
         if (action.RequiresHands && state.Handcuffed) return "handcuffed";
-        if (action.RequiresStanding && (state.Crouching || state.Sitting)) return "stand first";
+        if (action.RequiresSitting)
+        {
+            if (!state.Sitting) return "sit first";
+        }
+        else if (action.RequiresStanding && (state.Crouching || state.Sitting)) return "stand first";
         if (state.Moving) return "moving";
         if (state.UiOpen) return "menu open";
         return null;

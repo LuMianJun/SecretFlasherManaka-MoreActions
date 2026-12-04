@@ -12,14 +12,40 @@ internal sealed class AnimatorClipSampler : IDisposable
     readonly GameObject proxy;
     PlayableGraph graph;
     PlayableHandle playable;
+    PlayableOutputHandle output;
+    PlayableHandle[] clips;
+    readonly Animator liveAnimator;
+    SizeMixer[] sizeMixers;
+    int selectedIndex;
+    sealed class SizeMixer
+    {
+        internal PlayableHandle Mixer;
+        internal readonly PlayableHandle[] Children = new PlayableHandle[3];
+        internal readonly double[] Rates = new double[3];
+        internal readonly bool[] ActiveInputs = new bool[3];
+        internal double Small, Middle, Big;
+        internal float SmallLength, BigLength;
+
+        internal void SetWeight(int index, float weight, double previousTime)
+        {
+            // A zero-weight input may have stopped advancing. Rejoin it at
+            // the current phase before evaluating the next graph step.
+            if (weight > 0 && !ActiveInputs[index])
+                PlayableHandle.SetTime_Injected(ref Children[index], previousTime * Rates[index]);
+            ActiveInputs[index] = weight > 0;
+            PlayableHandle.SetInputWeightFromIndex_Injected(ref Mixer, index, weight);
+        }
+    }
     Vector3 position;
     Quaternion rotation = Quaternion.identity;
     float previous;
     bool disposed;
 
-    internal AnimatorClipSampler(GameObject proxy, Animator original, AnimationClip clip, bool genericWithoutAvatar = false)
+    internal AnimatorClipSampler(GameObject proxy, Animator original, AnimationClip clip, bool genericWithoutAvatar = false,
+        AnimationClip[] alternates = null, LoadedBreastSize[] sizeBlends = null)
     {
         this.proxy = proxy;
+        liveAnimator = original;
         string phase = "avatar";
         try
         {
@@ -39,15 +65,26 @@ internal sealed class AnimatorClipSampler : IDisposable
             phase = "clip handle";
             // The generated Create helper calls a stripped value-type ctor.
             // Its native injected factory exists; keep the raw handle instead.
-            if (!AnimationClipPlayable.CreateHandleInternal_Injected(ref graph, clip, ref playable))
-                throw new InvalidOperationException("Native animation clip handle creation failed");
-            AnimationClipPlayable.SetApplyFootIKInternal(ref playable, false);
-            AnimationClipPlayable.SetApplyPlayableIKInternal(ref playable, false);
-            AnimationClipPlayable.SetOverrideLoopTimeInternal(ref playable, true);
-            AnimationClipPlayable.SetLoopTimeInternal(ref playable, false);
-            PlayableHandle.SetDuration_Injected(ref playable, double.PositiveInfinity);
+            if (sizeBlends != null || alternates is { Length: > 0 })
+            {
+                clips = new PlayableHandle[1 + (alternates?.Length ?? 0)];
+                if (sizeBlends != null) sizeMixers = new SizeMixer[clips.Length];
+                for (int i = 0; i < clips.Length; i++)
+                {
+                    var middle = i == 0 ? clip : alternates[i - 1];
+                    if (sizeBlends?[i] is { } group)
+                    {
+                        var mixer = CreateSizeMixer(middle, group);
+                        sizeMixers[i] = mixer;
+                        clips[i] = mixer.Mixer;
+                    }
+                    else clips[i] = CreateClipHandle(middle);
+                }
+                playable = clips[0];
+            }
+            else playable = CreateClipHandle(clip);
             phase = "animation output";
-            if (!AnimationPlayableGraphExtensions.InternalCreateAnimationOutput(ref graph, "Pose", out var output))
+            if (!AnimationPlayableGraphExtensions.InternalCreateAnimationOutput(ref graph, "Pose", out output))
                 throw new InvalidOperationException("Native animation output creation failed");
             AnimationPlayableOutput.InternalSetTarget(ref output, animator);
             PlayableOutputHandle.SetSourcePlayable_Injected(ref output, ref playable, 0);
@@ -61,15 +98,89 @@ internal sealed class AnimatorClipSampler : IDisposable
         }
     }
 
+    PlayableHandle CreateClipHandle(AnimationClip clip)
+    {
+        PlayableHandle handle = default;
+        if (!AnimationClipPlayable.CreateHandleInternal_Injected(ref graph, clip, ref handle))
+            throw new InvalidOperationException("Native animation clip handle creation failed");
+        AnimationClipPlayable.SetApplyFootIKInternal(ref handle, false);
+        AnimationClipPlayable.SetApplyPlayableIKInternal(ref handle, false);
+        AnimationClipPlayable.SetOverrideLoopTimeInternal(ref handle, true);
+        AnimationClipPlayable.SetLoopTimeInternal(ref handle, false);
+        PlayableHandle.SetDuration_Injected(ref handle, double.PositiveInfinity);
+        return handle;
+    }
+
+    SizeMixer CreateSizeMixer(AnimationClip middle, LoadedBreastSize group)
+    {
+        var mixer = new SizeMixer
+        {
+            Small = group.SmallThreshold, Middle = group.MiddleThreshold, Big = group.BigThreshold,
+            SmallLength = group.Small.length, BigLength = group.Big.length
+        };
+        if (!AnimationMixerPlayable.CreateHandleInternal_Injected(ref graph, ref mixer.Mixer))
+            throw new InvalidOperationException("Native breast size mixer creation failed");
+        PlayableHandle.SetInputCount_Injected(ref mixer.Mixer, 3);
+        var inputs = new[] { group.Small, middle, group.Big };
+        for (int i = 0; i < inputs.Length; i++)
+        {
+            ref var child = ref mixer.Children[i];
+            child = CreateClipHandle(inputs[i]);
+            mixer.Rates[i] = (double)inputs[i].length / middle.length;
+            PlayableHandle.SetSpeed_Injected(ref child, mixer.Rates[i]);
+            if (!PlayableGraph.ConnectInternal_Injected(ref graph, ref child, 0, ref mixer.Mixer, i))
+                throw new InvalidOperationException("Cannot connect breast size clip " + inputs[i].name);
+        }
+        return mixer;
+    }
+
+    internal double CyclesPerSecond(float middleLength)
+    {
+        if (sizeMixers?[selectedIndex] is not { } mixer) return 1d / middleLength;
+        BlendCycleTiming.Weights(liveAnimator.GetFloat("BreastSize"), mixer.Small, mixer.Middle, mixer.Big,
+            out float small, out float big);
+        return BlendCycleTiming.CyclesPerSecond(mixer.SmallLength, middleLength, mixer.BigLength, small, big);
+    }
+
+    void ResetTime()
+    {
+        PlayableHandle.SetTime_Injected(ref playable, 0);
+        PlayableHandle.SetDone_Injected(ref playable, false);
+        if (sizeMixers?[selectedIndex] is not { } mixer) return;
+        for (int i = 0; i < mixer.Children.Length; i++)
+        {
+            PlayableHandle.SetTime_Injected(ref mixer.Children[i], 0);
+            PlayableHandle.SetDone_Injected(ref mixer.Children[i], false);
+        }
+    }
+
+    internal void SelectClip(int index)
+    {
+        selectedIndex = index;
+        playable = clips[index];
+        ResetTime();
+        PlayableOutputHandle.SetSourcePlayable_Injected(ref output, ref playable, 0);
+        previous = 0;
+        position = Vector3.zero;
+        rotation = Quaternion.identity;
+    }
+
     internal void Sample(float seconds)
     {
         if (disposed) throw new ObjectDisposedException(nameof(AnimatorClipSampler));
+        if (sizeMixers?[selectedIndex] is { } mixer)
+        {
+            BlendCycleTiming.Weights(liveAnimator.GetFloat("BreastSize"), mixer.Small, mixer.Middle, mixer.Big,
+                out float small, out float big);
+            mixer.SetWeight(0, small, previous);
+            mixer.SetWeight(1, 1f - small - big, previous);
+            mixer.SetWeight(2, big, previous);
+        }
         proxy.transform.position = position;
         proxy.transform.rotation = rotation;
         if (seconds < previous)
         {
-            PlayableHandle.SetTime_Injected(ref playable, 0);
-            PlayableHandle.SetDone_Injected(ref playable, false);
+            ResetTime();
             PlayableGraph.Evaluate_Injected(ref graph, 0);
             proxy.transform.position = Vector3.zero;
             proxy.transform.rotation = Quaternion.identity;

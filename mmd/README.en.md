@@ -1,6 +1,6 @@
 # MMD manual
 
-[简体中文](README.zh-CN.md) | English
+[简体中文](README.zh-CN.md) | English | [action.json structure](#actionjson-structure)
 
 ## Quick start
 
@@ -8,7 +8,7 @@
 
 Put VMD motions in a folder and play them on the game character from the native radial menu. Supports accompanying music, supplied camera tracks, movement, and standard base-model expressions. With NPC Spectators installed, ordinary pedestrians can approach and watch.
 
-Install **More Actions + MMD** from a Release as described on the [repository home](../README.en.md#installation), then prepare your motion files.
+Install BepInEx 6 IL2CPP and exit the game. Extract the archive into the folder containing `SecretFlasherManaka.exe` and merge the `BepInEx` folders. Keep both `SFMMoreActions` and `SFMVmdProbe` for MMD playback.
 
 ### Add a motion
 
@@ -78,7 +78,7 @@ Open **Settings → More Actions**:
 - **Overlay game expressions:** on by default. Adds motion expressions to the game's expressions; turn it off to use only the motion's expressions.
 - **Face camera tracking:** lets the native face camera track the head during playback. Visibility still follows the game's settings.
 - **Use supplied camera:** enables or disables the motion's supplied camera.
-- **Hand and foot ground contact IK (experimental)** appears in builds with embedded contact plans and is off by default. It can reduce floor clipping during support poses and may change the resulting motion. The public package leaves plans to the [local generator](https://github.com/LuMianJun/SecretFlasherManaka-MoreActions/tree/main/mmd/ContactPlanGeneration).
+- **Hand and foot ground contact IK (experimental)** appears in builds with embedded contact plans and is off by default. It can reduce floor clipping during support poses and may change the resulting motion.
 
 For an audience, install NPC Spectators, open **Settings → Game System**, enable spectators, **MMD actions**, and **All MMD actions**, then close settings and play a motion.
 
@@ -110,7 +110,7 @@ Bone paths and mappings come from the shared `BepInEx/plugins/SFMMoreActions/bod
 
 Authored raised feet, jumps, crouches and hip trajectories are preserved. Playback does not snap feet to the floor or avoid scene walls.
 
-The pinned path is compared offline against unmodified upstream sources. Separate compatibility checks cover changes in the game adapter. VMD does not contain the source PMX skeleton or skinning, so playback on the game character does not reproduce the author's original model. Native dimensions, authored displacement and scene contact can still affect poses. See the [implementation comparison](docs/UnityVMDPlayer功能对照.md) for scope and verification limits.
+The pinned path is compared offline against unmodified upstream sources. Separate compatibility checks cover changes in the game adapter. VMD does not contain the source PMX skeleton or skinning, so playback on the game character does not reproduce the author's original model. Native dimensions, authored displacement and scene contact can still affect poses.
 
 ### Playback logs
 
@@ -197,6 +197,66 @@ The camera still uses camera.vmd automatically. Height offset defaults to 0; pos
 
 Examples can be combined in one JSON object. Use one action.json per motion folder and restart after editing.
 
+### action.json structure
+
+This overview uses the folder `MyDance` and shows the filenames used by automatic discovery. A filename written in JSON selects that specific file. For a folder containing only `motion.vmd` and `BGM.mp3`, omit the manifest or use `{}` to discover the MP3. Setting `"audioFile": "BGM.wav"` would reject this motion because the specified WAV is missing.
+
+```json
+{
+  "id": "MyDance",
+  "displayName": "MyDance",
+  "description": "",
+  "vmdFile": "motion.vmd",
+  "referencePose": "A",
+  "audioFile": "BGM.wav",
+  "faceVmdFile": "face.vmd",
+  "lipVmdFile": "lip.vmd",
+  "cameraVmdFile": "camera.vmd",
+  "lyricsFile": "lyrics.lrc",
+  "camera": {
+    "enabled": true,
+    "timeOffsetSeconds": 0,
+    "scale": 0.08,
+    "heightOffset": 0
+  },
+  "audioDelaySeconds": 0,
+  "volume": 1,
+  "stateSpeed": 1,
+  "useMotionSpeedScale": false,
+  "loop": false,
+  "requirements": {
+    "posture": "Standing",
+    "requiresHands": true,
+    "frontExposure": false
+  },
+  "bodyMask": "FullBody",
+  "bonePaths": [],
+  "writeHipTranslation": true,
+  "writeFaceMorphs": true,
+  "keepGameExpressions": true,
+  "expressionFile": "expression.json",
+  "followFaceCamera": true,
+  "showInRing": true,
+  "nativeKind": "None",
+  "stats": {
+    "ecstasyPerSecond": 0,
+    "dokidokiAdd": 0,
+    "moisturePerSecond": 0,
+    "staminaPerSecond": 0,
+    "strange": 0,
+    "strangenessScale": 1,
+    "discomfort": 0,
+    "canStartPee": false
+  },
+  "poseMission": false,
+  "useClipEvents": true,
+  "events": [],
+  "onStart": [],
+  "onFinish": [],
+  "onCancel": []
+}
+```
+
 ### JSON parameters
 
 All fields have defaults; specify only what you need. Quote filenames and text with double quotes, use numbers for numeric settings, and `true` or `false` for switches. `null` values and misspelled field names produce errors in the BepInEx log.
@@ -224,11 +284,15 @@ Resource paths are relative to action.json and restricted to the motion folder a
 | --- | --- | --- |
 | `audioDelaySeconds` | `0` | Nonnegative seconds before music starts after the motion, such as `1.5`. |
 | `volume` | `1` | Music multiplier for this action, from `0` to `1`. In-game action volume also applies. |
+| `stateSpeed` | `1` | Base motion rate. Use a positive finite number such as `1.5` for 1.5× playback. Morphs, lip sync, the companion camera and timed events use motion time. LRC lyrics follow the audio. Music plays at its original speed and `audioDelaySeconds` remains in real seconds. |
+| `useMotionSpeedScale` | `false` | Multiplies `stateSpeed` by the live Animator’s `MotionSpeedScale` to follow the game’s motion speed setting. |
 | `loop` | `false` | Loops character motion. Currently only silent actions can loop; disable music when using `true`. |
-| `requiresHands` | `true` | Requires usable hands. Handcuffs restrict actions needing hands. `false` is allowed only with `bodyMask` set to `"LowerBody"` and `writeFaceMorphs` set to `false`. Other game restrictions still apply. |
-| `requiresStanding` | `true` | Requires standing. `false` removes only this requirement; other game states may still restrict playback. |
+| `requirements.requiresHands` | `true` | Requires usable hands. `false` is allowed only with `LowerBody` and `writeFaceMorphs` disabled. |
+| `requirements.posture` | `"Standing"` | `Standing` requires standing. `Any` relaxes the posture requirement. `NativeChair` requires sitting in a native chair. Set `bodyMask` and `bonePaths` separately to choose which bones to animate. |
+| `requirements.frontExposure` | `false` | Uses the native clothing and costume check for front exposure. |
+| `expressionFile` | `expression.json` | Loads a fixed expression from the action folder. Use a different filename to override the default or an empty string to skip it. See the [expression configuration guide](../more-actions/EXPRESSIONS.en.md). |
 | `bodyMask` | `"FullBody"` | `"FullBody"` controls the whole body; `"UpperBody"` excludes the hips; `"LowerBody"` controls only the legs. |
-| `writeHipTranslation` | `true` | Applies motion translation: horizontal movement uses the native character controller; vertical motion applies to the hips. Requires a body scope containing the hips. false disables both. |
+| `writeHipTranslation` | `true` | With `Armature/Hips` selected, the character controller normally handles horizontal travel and the hips receive vertical motion. In a native chair the hips receive height only and the player controller stays at the seat. Set to `false` to keep hip rotation alone. |
 | `keepGameExpressions` | `true` | Retains native expression overlay. false takes priority over the in-game switch. |
 | `writeFaceMorphs` | `true` | Uses supported VMD expressions, such as blinking and mouth shapes. Not all MMD expressions have a matching game effect. |
 | `followFaceCamera` | `true` | Allows the native face camera to follow this action, subject to the settings switch. Independent of the supplied main camera. |
@@ -242,7 +306,7 @@ A leg-only loop without music or expressions:
   "audioFile": "",
   "loop": true,
   "bodyMask": "LowerBody",
-  "requiresHands": false,
+  "requirements": { "requiresHands": false },
   "writeFaceMorphs": false
 }
 ```
@@ -348,35 +412,35 @@ Supported base-model channels include smiles, eyebrows, one-eye blinking, and vo
 
 ### Native attributes and pose missions
 
-Specify needed attributes in the motion folder's action.json. Other resource and playback settings keep their defaults. Prefer root-level fields, or use the stats object described below.
+Set only the attributes you want to change in the motion folder's `action.json`. This example adds arousal and makes the action eligible for pose missions.
 
 ```json
-{ "poseMission": true, "ecstasyPerSecond": 0.1 }
+{ "poseMission": true, "stats": { "ecstasyPerSecond": 0.1 } }
 ```
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
 | `nativeKind` | "None" | Reads a preset from a representative native action below; does not change the actual action type. |
 | `poseMission` | false | Counts toward native pose missions, still subject to exposure and mission-area conditions. |
-| `stats` | {} | Optional object for attribute fields. Matching fields at the JSON root take priority. |
+| `stats` | {} | Overrides individual preset fields. Omitted fields inherit the preset. An explicit zero disables that contribution. |
 
 nativeKind values are case-sensitive:
 
 | Value | Native action used |
 | --- | --- |
 | None, Interaction | No additional values. |
-| Pose | HipShake |
-| Onani | OnaniNormal |
+| Pose | Butt Wiggle (`HipShake`) |
+| Onani | Masturbate (`OnaniNormal`) |
 | Dildo | UseDildoWallPussy1 |
 | DildoFella | UseDildoWallFella1 |
 | DildoWait | UseDildoWallWaitPussy |
-| SitDildo | SitDildo |
-| Sex | SexStandBack |
+| SitDildo | Dildo Masturbation (`SitDildo`) |
+| Sex | Standing Doggy Style (`SexStandBack`) |
 | Pee | PeeNormal |
 
 Presets read current master data for one representative native action; actions in the same category may differ. Urination permission, pose missions, bladder replenishment, and stamina consumption have separate fields.
 
-Prefer fields at the JSON root, or use stats. Root-level values take priority: ecstasyPerSecond=0 overrides the same field in stats and disables this action's arousal contribution.
+For new packs, put attribute values and urination permission under `stats`. Keep `nativeKind` and `poseMission` at the root. Existing root-level attributes still work. If a field appears in both places, the root value wins, including `0` and `false`. Different values produce an `ACTION_STAT_OVERRIDE` warning.
 
 All attribute fields:
 
@@ -428,7 +492,7 @@ Include `BepInEx/LogOutput.log`, the action name, and approximate playback time 
 ### Upgrade compatibility
 
 - Separate expressions, lips, and the new top-level file fields require MMD 1.4.0 or later. This version reads old JSON; older plugins do not accept the new fields.
-- When upgrading from Seleka2-prefixed versions, use the installer to migrate actions and settings. It backs up and moves legacy DLLs while preserving existing SFM configuration. For manual upgrades, move old DLLs out first to prevent duplicate loading.
+- When upgrading from a Seleka2-prefixed version, back up your settings and actions, migrate the files you want to keep to the corresponding SFM locations, and move the old DLLs out of the plugin directory before starting the game.
 - Update More Actions and MMD DLLs together.
 - If an action used a companion PMD model configuration, remove modelFile from action.json. source.pmd is not imported; existing model files are not needed by this plugin.
 

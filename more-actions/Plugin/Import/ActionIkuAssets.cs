@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using UnityEngine;
 
 namespace SFM.Actions;
@@ -38,20 +37,6 @@ internal static class ActionIkuAssets
             Warn(owner, reference, error.Message);
             return null;
         }
-    }
-
-    internal static string BundleSetting(string json, string owner)
-    {
-        if (json == null) return null;
-        using var doc = JsonDocument.Parse(json);
-        foreach (var property in doc.RootElement.EnumerateObject())
-            if (property.Name.Equals("ikuClipAsset", StringComparison.OrdinalIgnoreCase))
-            {
-                if (property.Value.ValueKind == JsonValueKind.String) return property.Value.GetString();
-                if (property.Value.ValueKind != JsonValueKind.Null) Warn(owner, "", "ikuClipAsset must be a string");
-                return null;
-            }
-        return null;
     }
 
     internal static void Warn(string owner, string reference, string reason) =>

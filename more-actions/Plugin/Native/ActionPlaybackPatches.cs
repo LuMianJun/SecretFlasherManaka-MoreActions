@@ -13,6 +13,15 @@ static class ActionTickPatch
     static void Prefix(PlayerController __instance) { try { ActionDriver.Current?.BeforeNativeUpdate(__instance); } catch (Exception e) { Plugin.LogSource.LogError(e); ActionDriver.Current?.Stop("pre-update error"); } }
     static void Postfix(PlayerController __instance) { try { ActionDriver.Current?.Tick(__instance); } catch (Exception e) { Plugin.LogSource.LogError(e); ActionDriver.Current?.Stop("update error"); } }
 }
+[HarmonyPatch(typeof(InputResolver), nameof(InputResolver.Resolve))]
+static class ActionInteractionPatch
+{
+    static void Postfix(InputResolver __instance, InputData __result)
+    {
+        try { ActionDriver.Current?.HandleInteraction(__instance, __result); }
+        catch (Exception e) { Plugin.LogSource.LogError(e); ActionDriver.Current?.Stop("interaction error"); }
+    }
+}
 [HarmonyPatch(typeof(EventMethodManager), "LateUpdate")]
 static class ActionOutputPatch
 {

@@ -1,6 +1,6 @@
 # MMD 动作使用说明
 
-简体中文 | [English](README.en.md)
+简体中文 | [English](README.en.md) | [action.json 结构预览](#actionjson-结构预览)
 
 ## 快速开始
 
@@ -8,7 +8,7 @@
 
 将 VMD 动作放入文件夹，即可从原版转盘播放到游戏角色上；支持配套音乐、镜头、走位和基础模型标准表情。安装 NPC 围观插件后，还可让普通行人走近围观。
 
-先按[仓库首页](../README.md#安装)从 Release 安装“更多动作 + MMD”，再准备动作文件。
+先安装 BepInEx 6 IL2CPP。退出游戏，将压缩包内的 `BepInEx` 文件夹合并到游戏根目录（`SecretFlasherManaka.exe` 所在目录）。播放 MMD 需同时保留 `SFMMoreActions` 和 `SFMVmdProbe`。
 
 ### 添加动作
 
@@ -78,7 +78,7 @@ Motions/
 - **叠加原游戏表情：** 默认开启，在游戏原有表情上叠加动作表情；关闭后使用动作表情。
 - **面部镜头跟随：** 播放时让原版面部摄像机跟随头部，是否显示由原版设置控制。
 - **使用配套镜头：** 开关动作自带的镜头。
-- **手脚接地IK（试验性）** 出现在带接触计划的构建中，首次使用默认关闭。开启后可减少支撑手脚穿地，实际动作可能与原动作有差异。公开安装包不含计划，可使用[本地生成工具](https://github.com/LuMianJun/SecretFlasherManaka-MoreActions/tree/main/mmd/ContactPlanGeneration)构建。
+- **手脚接地IK（试验性）** 出现在带接触计划的构建中，首次使用默认关闭。开启后可减少支撑手脚穿地，实际动作可能与原动作有差异。
 
 需要围观时，安装 NPC 围观插件，打开 **设置 → 游戏系统**，开启围观总开关、“MMD动作触发”和“所有MMD动作”，然后关闭设置并播放动作。
 
@@ -110,7 +110,7 @@ Motions/
 
 关闭试验性接地 IK 时，脚部沿用 VMD 的抬脚、跳跃、下蹲与髋部轨迹。开启后，插件仅对文件哈希匹配且有接触计划的完整身体动作补偿支撑高度。
 
-固定上游路径与原始源码做同输入差分。游戏侧的额外控制和采样修正由独立的兼容回归验证。VMD 不包含源 PMX 骨架和蒙皮；使用当前游戏骨架播放不等于还原作者原模型。原生尺寸、动作位移与场景接触仍可能影响姿势。实现与验证范围见[功能对照](docs/UnityVMDPlayer功能对照.md)。
+固定上游路径与原始源码做同输入差分。游戏侧的额外控制和采样修正由独立的兼容回归验证。VMD 不包含源 PMX 骨架和蒙皮；使用当前游戏骨架播放不等于还原作者原模型。原生尺寸、动作位移与场景接触仍可能影响姿势。
 
 ### 播放日志
 
@@ -197,6 +197,66 @@ BGM.mp3 会自动识别；音乐使用其他名字时，填写这一项即可：
 
 不同示例可以合并到同一个 JSON 中。每个动作只放一份 action.json，修改后重启游戏。
 
+### action.json 结构预览
+
+以下用 `MyDance` 目录展示字段层级。配套文件一栏列出默认查找名。把文件名写进配置就会显式指定该文件。例如，目录里只有 `motion.vmd` 和 `BGM.mp3` 时，可以省略整份配置或填写 `{}`，播放器会自动找到 MP3。若此时写入 `"audioFile": "BGM.wav"`，加载器会因指定的 WAV 缺失而拒绝该动作。
+
+```json
+{
+  "id": "MyDance",
+  "displayName": "MyDance",
+  "description": "",
+  "vmdFile": "motion.vmd",
+  "referencePose": "A",
+  "audioFile": "BGM.wav",
+  "faceVmdFile": "face.vmd",
+  "lipVmdFile": "lip.vmd",
+  "cameraVmdFile": "camera.vmd",
+  "lyricsFile": "lyrics.lrc",
+  "camera": {
+    "enabled": true,
+    "timeOffsetSeconds": 0,
+    "scale": 0.08,
+    "heightOffset": 0
+  },
+  "audioDelaySeconds": 0,
+  "volume": 1,
+  "stateSpeed": 1,
+  "useMotionSpeedScale": false,
+  "loop": false,
+  "requirements": {
+    "posture": "Standing",
+    "requiresHands": true,
+    "frontExposure": false
+  },
+  "bodyMask": "FullBody",
+  "bonePaths": [],
+  "writeHipTranslation": true,
+  "writeFaceMorphs": true,
+  "keepGameExpressions": true,
+  "expressionFile": "expression.json",
+  "followFaceCamera": true,
+  "showInRing": true,
+  "nativeKind": "None",
+  "stats": {
+    "ecstasyPerSecond": 0,
+    "dokidokiAdd": 0,
+    "moisturePerSecond": 0,
+    "staminaPerSecond": 0,
+    "strange": 0,
+    "strangenessScale": 1,
+    "discomfort": 0,
+    "canStartPee": false
+  },
+  "poseMission": false,
+  "useClipEvents": true,
+  "events": [],
+  "onStart": [],
+  "onFinish": [],
+  "onCancel": []
+}
+```
+
 ### JSON 参数一览
 
 所有字段都有默认值，按需填写即可。文件名和文字使用英文双引号，数字直接填写，开关使用 `true`（开启）或 `false`（关闭）。`null` 和拼错的参数名会在 BepInEx 日志中报错。
@@ -224,16 +284,22 @@ BGM.mp3 会自动识别；音乐使用其他名字时，填写这一项即可：
 | --- | --- | --- |
 | `audioDelaySeconds` | `0` | 音乐比动作晚多少秒开始。只能填写大于或等于 0 的数字，例如 `1.5`。 |
 | `volume` | `1` | 这个动作的音乐音量倍率，范围 `0`～`1`。还会受到设置页音量影响。 |
+| `stateSpeed` | `1` | 动作基础倍率，填大于 0 的有限数字。填 `1.5` 表示按 1.5 倍速播放动作。表情、口型、配套镜头和定时事件跟随动作进度，LRC 歌词跟随配乐，配乐按原速播放，`audioDelaySeconds` 仍以实际秒数计算。 |
+| `useMotionSpeedScale` | `false` | 开启后，实际倍率为 `stateSpeed × MotionSpeedScale`，跟随游戏当前动作速度档位。 |
 | `loop` | `false` | 是否循环角色动作。当前只支持静音动作循环；使用 `true` 时需要关闭音乐。 |
-| `requiresHands` | `true` | 是否要求双手可用。手铐等状态会限制需要双手的动作。只有 `bodyMask` 为 `"LowerBody"` 且 `writeFaceMorphs` 为 `false` 时，才可填写 `false`；其他游戏限制仍然生效。 |
-| `requiresStanding` | `true` | 是否要求角色站立。填写 `false` 只取消这项要求，其他游戏状态仍可能限制播放。 |
+| `requirements.requiresHands` | `true` | 是否要求双手可用。`false` 仅适用于 `LowerBody` 且关闭 `writeFaceMorphs` 的动作。 |
+| `requirements.posture` | `"Standing"` | `Standing` 要求站立，`Any` 放宽姿势限制，`NativeChair` 要求在原版椅子上坐定，动作范围另由 `bodyMask` 和 `bonePaths` 选择。 |
+| `requirements.frontExposure` | `false` | 按原版服装和装扮检查正面外露。 |
+| `expressionFile` | `expression.json` | 自动读取同目录的固定表情。可改文件名，空字符串跳过。见[表情配置说明](../more-actions/EXPRESSIONS.zh-CN.md)。 |
 | `bodyMask` | `"FullBody"` | 动作控制范围：`"FullBody"` 为全身；`"UpperBody"` 为上半身，不包括髋部；`"LowerBody"` 只控制腿部。 |
-| `writeHipTranslation` | `true` | 是否使用动作位移：水平走位交给原角色控制器，上下起伏应用于髋部。只有动作范围包含髋部时有效；false 关闭两者。 |
+| `writeHipTranslation` | `true` | 选中 `Armature/Hips` 时应用动作位移。通常水平走位通过角色控制器处理，竖直位移写入髋部。原版椅子坐姿只应用髋部高度，玩家控制器保持在座位上。设为 `false` 时保留髋部旋转。 |
 | `keepGameExpressions` | `true` | 是否保留原游戏表情叠加；false 优先于游戏内开关。 |
 | `writeFaceMorphs` | `true` | 是否使用 VMD 中已支持的表情，如眨眼和嘴型。并非所有 MMD 表情都有对应效果。 |
 | `followFaceCamera` | `true` | 是否让游戏原有的面部摄像机跟随这个动作。仍受设置页开关控制，与配套主镜头的开关分开。 |
 | `showInRing` | `true` | 是否出现在环状列表。设为 `false` 后无法从列表选中，通常保持默认即可。 |
 | `bonePaths` | `[]` | 高级选项：仅控制指定骨骼。留空时由播放器按 bodyMask 和动作轨道选择骨骼。填写公共角色预设中的游戏骨骼完整路径，不是 MMD 的骨骼名；路径须位于所选动作范围内且不能重复，选中的骨骼必须实际存在。 |
+
+旧包的顶层姿势、手部和外露条件继续可用。和 `requirements` 同时填写时，重叠条件需要一致。
 
 只循环腿部动作、不使用音乐和表情的例子：
 
@@ -242,7 +308,7 @@ BGM.mp3 会自动识别；音乐使用其他名字时，填写这一项即可：
   "audioFile": "",
   "loop": true,
   "bodyMask": "LowerBody",
-  "requiresHands": false,
+  "requirements": { "requiresHands": false },
   "writeFaceMorphs": false
 }
 ```
@@ -348,35 +414,35 @@ motion.vmd 是唯一必需文件，其余按需添加。省略音乐时静音，
 
 ### 原版属性与姿势任务
 
-在动作文件夹的 action.json 中按需填写属性，其余资源和播放参数沿用默认值。推荐直接写在根级，也可使用下方说明的 stats 对象。
+在动作目录的 `action.json` 中按需填写属性。下例为动作添加快感，并允许它计入姿势任务。
 
 ```json
-{ "poseMission": true, "ecstasyPerSecond": 0.1 }
+{ "poseMission": true, "stats": { "ecstasyPerSecond": 0.1 } }
 ```
 
 | 参数 | 默认值 | 含义 |
 | --- | --- | --- |
 | `nativeKind` | "None" | 读取下表中原版代表动作的数值预设；不改变实际动作类型。 |
 | `poseMission` | false | 计入原版姿势任务，但仍需满足暴露与任务区域条件。 |
-| `stats` | {} | 可选的属性对象形式；直接写在根级的同名字段优先。 |
+| `stats` | {} | 按字段覆盖原版预设。省略字段沿用预设，显式填写 0 会关闭该项动作贡献。 |
 
 `nativeKind` 可填值区分大小写：
 
 | 值 | 读取的原版动作 |
 | --- | --- |
 | None、Interaction | 无额外数值。 |
-| Pose | HipShake |
-| Onani | OnaniNormal |
+| Pose | 扭动屁股（`HipShake`） |
+| Onani | 自慰（`OnaniNormal`） |
 | Dildo | UseDildoWallPussy1 |
 | DildoFella | UseDildoWallFella1 |
 | DildoWait | UseDildoWallWaitPussy |
-| SitDildo | SitDildo |
-| Sex | SexStandBack |
+| SitDildo | 假阳具自慰（`SitDildo`） |
+| Sex | 站立后入位（`SexStandBack`） |
 | Pee | PeeNormal |
 
 预设读取当前游戏主数据中某个代表动作的数值，同类动作之间仍可能有差异。排尿许可、姿势任务、膀胱补充和体力消耗分别由对应字段控制。
 
-推荐把属性直接写在 JSON 根级，也可放入 stats 对象；根级同名字段优先。例如 ecstasyPerSecond=0 会覆盖 stats 内的同名值，关闭本动作的快感贡献。
+新动作包建议把数值和排尿许可写在 `stats` 对象内，`nativeKind` 和 `poseMission` 写在根级。已有配置仍可在根级直接填写属性。同一属性在两处填写时，以根级值为准，包括 `0` 和 `false`。两处取值不同时，日志会记录 `ACTION_STAT_OVERRIDE`。
 
 全部属性字段：
 
@@ -429,7 +495,7 @@ motion.vmd 是唯一必需文件，其余按需添加。省略音乐时静音，
 ### 升级兼容
 
 - 独立表情、口型和新增顶层文件字段从 MMD 1.4.0 开始支持；该版本继续读取旧 JSON，旧版插件不支持新增字段。
-- 从 Seleka2 前缀版本升级时，请运行安装脚本迁移动作与配置。安装器会备份移走旧 DLL，保留已有 SFM 配置；手动升级需先移走旧 DLL，避免重复加载。
+- 从 Seleka2 前缀版本升级时，先备份旧配置和动作文件，将需要保留的内容迁移到对应的 SFM 目录或配置文件，再把旧 DLL 移出插件目录后启动游戏。
 - 更新时请同时安装配套的更多动作与 MMD DLL。
 - 使用过配套 PMD 模型配置的动作，请删除 `action.json` 中的 `modelFile`。`source.pmd` 不参与导入；已有模型文件无需用于本插件。
 

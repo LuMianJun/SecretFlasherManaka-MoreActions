@@ -1,8 +1,8 @@
 # 更多动作配置指南
 
-简体中文 | [English](README.en.md) | [外部 API](API.zh-CN.md) | [播放流程与时序](PLAYBACK-FLOW.zh-CN.md)
+简体中文 | [English](README.en.md) | [外部 API](API.zh-CN.md) | [播放流程与时序](PLAYBACK-FLOW.zh-CN.md) | [action.json 结构预览](#actionjson-结构预览)
 
-用 Unity 动画包可以加转盘动作或替换原版动画。要给动作加音乐、调镜头或改体力消耗，编辑对应动作的 `action.json`。先按[安装说明](../README.md#安装)装好插件，再从下面的快速开始选要做的事。
+用 Unity 动画包可以加转盘动作或替换原版动画。要给动作加音乐、调镜头或改体力消耗，编辑对应动作的 `action.json`。
 
 ## 快速开始
 
@@ -15,7 +15,7 @@
 
 ### 添加动画包
 
-按[仓库首页](../README.md#安装)从 Release 安装更多动作插件，退出游戏后将 Unity 动画包放入 `BepInEx/plugins/SFMMoreActions/Actions/`，不同资源包各建一个子文件夹：
+先安装 BepInEx 6 IL2CPP。退出游戏，将压缩包内的 `BepInEx` 文件夹合并到游戏根目录（`SecretFlasherManaka.exe` 所在目录）。安装后，将 Unity 动画包放入 `BepInEx/plugins/SFMMoreActions/Actions/`，不同资源包各建一个子文件夹：
 
 ```text
 Actions/
@@ -48,6 +48,61 @@ Actions/
 按 Tab、Esc 打开菜单时保留当前动作。菜单使游戏暂停时，动作、音乐和镜头一起暂停，关闭后继续。
 
 支持走位的动作经过游戏角色控制器移动，保留碰撞；受阻会停止，结束后留在实际到达的位置。头发、裙摆等物理仍由游戏处理。
+
+### 坐姿动作
+
+坐姿条件写在 `requirements.posture`。下面的上半身示例保留原版坐姿的髋部和双腿。
+
+```json
+{
+  "requirements": { "posture": "NativeChair" },
+  "bodyMask": "UpperBody"
+}
+```
+
+用原版交互坐到椅子上，长按通用轮盘键（默认 **1**）。切入原版坐姿轮盘时就会列出新增动作，坐稳后可点选播放。它们排在原版坐姿操作后面，可用 **Z / X** 翻页。同名原版片段也可作为独立坐姿动作导入。
+
+`NativeChair` 只指定播放条件。要让片段控制髋部和双腿，可选 `FullBody`（默认），也可用 `LowerBody` 或 `bonePaths` 缩小范围。坐姿会话保持原版座位绑定，起身、换座、切到座椅道具动作或进入原版高潮时结束。一次性动作在片段播完后结束，循环动作可通过再选一次停止。
+
+从动作实际开始播放起，只要玩家仍坐在开播时的椅子上，就会按动作包的配置追加属性。例如，`stats.ecstasyPerSecond` 可让这个坐姿动作持续增加快感。暂停或打开游戏菜单时，额外结算暂停。动作结束时停止追加。已加入膀胱队列的补充量仍由原版吸收。
+
+玩家控制器保持在座位上，播放器跳过片段内置事件。若 `bodyMask` 和 `bonePaths` 选中了髋部，开启 `writeHipTranslation` 后，Humanoid 将髋部的竖直位移写入模型，显式 Generic 动作则按游戏骨架写入髋部局部位置。
+
+需要正面外露时，在 `requirements` 内加 `"frontExposure": true`。开播时检查原版服装和装扮判定，条件不满足会显示原版提示，播放中遮住后会停止。
+
+### 播放中切换动作片段与表情
+
+下面以「玩弄乳头」为例。F 在这个动作的两个片段之间切换。
+
+```json
+{
+  "loop": true,
+  "variants": {
+    "alternateClips": ["assets/clips/eroaction_chikubilinearmiddle.anim"]
+  }
+}
+```
+
+`variants.alternateClips` 用于明确填写了 `bundle` 和 `clipAsset` 的 Unity 动作。播放中按原版交互键（默认 **F**），从主片段依序切到同包的备用片段，再回到主片段。换片时保留当前一轮的归一化进度，之后按新片段或新体型组的周期播放。仅支持循环动作（`loop: true`）。同一个动作在 IKU 子片段和 F 换片之间二选一。同包已保留给 IKU 的片段不能用作备用片段。备用片段的动画类型须与主片段一致。动作覆盖髋部时，将 `writeHipTranslation` 设为 `false`，避免换片时跳到另一段走位轨迹。
+
+对显式导入的 Humanoid 动作，`variants.breastSize` 按主片段或备用片段的引用名配置体型混合。中档使用该片段，小档和大档由 `smallClip`、`bigClip` 指定。示例中的三个名字分别对应包内实际片段。
+
+```json
+{
+  "clipAsset": "PoseMiddle",
+  "variants": {
+    "breastSize": {
+      "PoseMiddle": { "smallClip": "PoseSmall", "bigClip": "PoseBig", "thresholds": [-100, 0, 700] }
+    }
+  }
+}
+```
+
+播放器读取原版 Animator 的 `BreastSize`，按相邻两档线性混合，超出范围时取端点。三支片段共享同一轮的归一化进度。先按当前权重加权平均片段时长，再除以播放倍率，得到一轮的实际时长。每组必填 `thresholds`，依次对应小、中、大三个片段，三个数须有限且严格递增。坐姿包中，「玩弄乳头」的 `ChikubiRotate` 和 `ChikubiLinear` 两组片段分别用 `[-100, 1, 700]` 和 `[-100, 0, 700]`。「手遮胸」（`Tebura`）用 `[-100, 100, 700]`。按 F 时切换整组片段。配置中省略 `breastSize` 即沿用单片段播放。
+
+在 `action.json` 顶层设置 `stateSpeed` 和 `useMotionSpeedScale`。普通单片段、F 备用片段和体型混合共用这两个字段。坐姿包的「玩弄乳头」使用 1.3 并开启动作速度联动。「手遮胸」沿用默认值。以「玩弄乳头」按压为例，体型参数为 350 时中、大档各占一半。游戏倍率为 1 时，一轮约为 `(0.25 + 0.3667) / 2 / 1.3 = 0.2372` 秒。
+
+播放器会自动读取动作目录里的 `expression.json`。改用其他文件名时，在 `action.json` 设置 `expressionFile`。见[表情配置说明](EXPRESSIONS.zh-CN.md)。
 
 ### 原动作替换
 
@@ -90,7 +145,7 @@ Actions/
 
 ### 动画包兼容与导入规则
 
-不同资源包可各建子目录，同名文件在不同目录中分别导入。
+不同资源包可各建子目录，同名文件在不同目录中分别导入。自动导入时，单个片段加载或注册失败（如动作 ID 重复），日志会标出该片段，导入器会继续读取同包后面的片段。如果资源包本身打不开，导入器会跳过该包，继续处理下一个包。Unity 动作配置遇到未知顶层字段时会记录 `ACTION_PACK_UNKNOWN_FIELD` 并继续读取。已知字段仍校验类型、取值和重复项。
 
 放入包含 AnimationClip（.anim）资源的 Unity AssetBundle 并重启游戏，包内动画会自动导入。兼容 AnimReplacer 的动画资源包；包内控制器或 OverrideController 模板不参与导入，只需复制动画资源包。原 AnimReplacer DLL 和快捷键配置均可省略。普通 `.anim`、FBX 文件需先打成匹配游戏骨架的动画包。
 
@@ -118,8 +173,8 @@ Unity AssetBundle 的片段和 ID 会自动导入；MMD 也有默认配置。要
 | 导入方式 | 配置文件 | 默认行为 |
 | --- | --- | --- |
 | Unity 自动导入 | 不放 JSON | 导入包内全部片段、静音循环、自动生成 ID。 |
-| Unity 自动导入参数 | 与 bundle 同名的 .action.json | 只填写需要修改的字段，其余继承自动导入；不必填 ID、资源名或 loop。 |
-| Unity 显式指定片段 | 名称.action.json，填写 bundle、clipAsset | 仅导入指定片段，其余使用下表默认值。 |
+| Unity 自动导入参数 | 同目录唯一自动导入包可用 `action.json` 简写，也可用 Bundle 同名 `.action.json` | 包内片段共用配置，省略的字段继承自动导入值。 |
+| Unity 显式指定片段 | 动作目录内的 action.json，填写 bundle、clipAsset；仍支持名称.action.json | 仅导入指定片段，其余使用下表默认值。 |
 | MMD 导入 | 可选 action.json | 使用 motion.vmd，以及存在的 BGM.wav/BGM.mp3、camera.vmd。完整参数见 [MMD 使用说明](../mmd/README.zh-CN.md)。 |
 
 Unity 和 MMD 共用播放、音乐、表情、范围、事件及原版属性参数。资源部分分别配置：Unity 使用 bundle、clipAsset，MMD 使用 vmdFile、referencePose 和 camera。
@@ -140,15 +195,15 @@ Actions/
 
 ### 使用 JSON
 
-在 bundle 旁放置同名配置：catpose 对应 catpose.action.json；pose.bundle 对应 pose.bundle.action.json，也可用 pose.action.json，前者优先。按需填写参数即可，DisplayName/displayName 均可，省略时沿用自动导入的名称。
+一个目录内只有一个自动导入的 Bundle 时，可把要覆盖的字段直接写进 `action.json`。同一目录放多个 Bundle 时，用各自的同名配置，例如 `pose.bundle.action.json` 或 `pose.action.json`。同名配置优先于目录简写，带完整 Bundle 文件名的配置优先于去掉扩展名的配置。目录中有多个待自动导入的 Bundle 和一份简写 `action.json` 时，带同名配置的包按各自配置导入，其余包会因目录简写的目标不明确而跳过。可给每个包配同名文件，或把包分到独立目录。若目录简写找不到待自动导入的 Bundle，日志会记录 `ACTION_BUNDLE_OPTIONS_UNBOUND`。
 
 例如 CatPose 只需要：
 
 ```json
-{ "poseMission": true, "ecstasyPerSecond": 0.1 }
+{ "poseMission": true, "stats": { "ecstasyPerSecond": 0.1 } }
 ```
 
-同名精简配置作用于包内全部片段，资源、片段名和 ID 从实际加载结果生成，默认循环。要单独选取一个片段，再填写 bundle 与 clipAsset：
+简写配置作用于整个 Bundle，包内片段沿用各自的名称和 ID，默认循环。只想导入指定片段时，显式填写 `bundle` 和 `clipAsset`。
 
 ```json
 {
@@ -161,7 +216,63 @@ Actions/
 
 填写 bundle、clipAsset 后，该 bundle 改为按配置导入。每个需要的片段各建一份配置，并为它们保留唯一 ID。
 
-修改后重启游戏。参数名大小写均可，字符串使用英文双引号，数字直接填写，开关写 true/false；说明文字和注释放在 JSON 文件外。**下表按显式资源配置列出默认值；自动导入及同名精简配置的 loop 默认 true。**
+修改后重启游戏。字段名忽略大小写，每个字段只写一次。加载器会报告未知或重复的顶层字段。字符串使用英文双引号，数字直接填写，开关使用 `true` 或 `false`。**下表按显式资源配置列出默认值；自动导入及同名精简配置的 loop 默认 true。**
+
+### action.json 结构预览
+
+按显式 Unity 动作包和 `nativeKind: "None"` 的默认值展示。以 `MyPose` 目录中的 `MyPose.bundle`、片段 `Pose` 为例，省略 `id` 和 `displayName` 时会生成下列值。省略 `expressionFile` 时自动查找同名表情文件。
+
+```json
+{
+  "id": "MyPose/Pose",
+  "displayName": "Pose",
+  "description": "",
+  "bundle": "MyPose.bundle",
+  "clipAsset": "Pose",
+  "variants": {
+    "ikuClipAsset": "",
+    "alternateClips": [],
+    "breastSize": {}
+  },
+  "audioAsset": "",
+  "audioFile": "",
+  "audioDelaySeconds": 0,
+  "volume": 1,
+  "stateSpeed": 1,
+  "useMotionSpeedScale": false,
+  "loop": false,
+  "requirements": {
+    "posture": "Standing",
+    "requiresHands": true,
+    "frontExposure": false
+  },
+  "bodyMask": "FullBody",
+  "bonePaths": [],
+  "writeHipTranslation": true,
+  "writeFaceMorphs": true,
+  "keepGameExpressions": true,
+  "expressionFile": "expression.json",
+  "followFaceCamera": true,
+  "showInRing": true,
+  "nativeKind": "None",
+  "stats": {
+    "ecstasyPerSecond": 0,
+    "dokidokiAdd": 0,
+    "moisturePerSecond": 0,
+    "staminaPerSecond": 0,
+    "strange": 0,
+    "strangenessScale": 1,
+    "discomfort": 0,
+    "canStartPee": false
+  },
+  "poseMission": false,
+  "useClipEvents": true,
+  "events": [],
+  "onStart": [],
+  "onFinish": [],
+  "onCancel": []
+}
+```
 
 ### 全部动作参数
 
@@ -174,7 +285,9 @@ Actions/
 | `description` | 空字符串 | 动作备注，不影响播放，当前不作为转盘说明展示。 |
 | `bundle` | 自动导入时省略；显式资源模式必填 | AssetBundle 文件路径，相对于本 JSON。扩展名不限；普通 .anim、FBX 不能直接使用。 |
 | `clipAsset` | 自动导入时省略；显式资源模式必填 | 包内 AnimationClip 资源名，可用可解析的短名称或完整包内路径，如 Pose、assets/animations/pose.anim。它不是磁盘路径。 |
-| `ikuClipAsset` | 省略 | 当前 Unity 独立动作的 IKU 子片段。填同一个 AssetBundle 中的唯一片段名或完整包内路径。 |
+| `variants.ikuClipAsset` | 省略 | 当前 Unity 独立动作的 IKU 子片段。填同一个 AssetBundle 中的唯一片段名或完整包内路径。 |
+
+新包用 `variants.ikuClipAsset` 指定 IKU 子片段。旧包的顶层 `ikuClipAsset` 继续生效。嵌套字段省略或写空字符串时沿用顶层值，两处填写不同的非空引用时拒绝注册。
 
 成功加载的 IKU 子片段专供当前动作调用。同包里的多个动作可以共用它，转盘和原版全局替换列表会隐藏它。使用同名精简配置时，包内的其他片段共用这个子片段。
 
@@ -190,6 +303,8 @@ Actions/
 | `audioAsset` | 空字符串 | 仅显式填写 bundle、clipAsset 时可用，指定包内 AudioClip；不能与非空 audioFile 同时使用。精简配置添加音乐请使用 audioFile，并填写 loop=false。 |
 | `audioDelaySeconds` | 0 | 音乐比角色动作晚开始的秒数，只能大于或等于 0。不改变动作或事件的开始时间；没有音乐时无效果。 |
 | `volume` | 1 | 此动作音乐音量倍率，范围 0～1，还受插件和游戏音量影响。0 只是静音，并非未配置音乐。 |
+| `stateSpeed` | `1` | 动作基础倍率，填大于 0 的有限数字。填 `1.5` 表示按 1.5 倍速播放动作。定时事件按动作时间触发，配乐按原速播放，`audioDelaySeconds` 仍以实际秒数计算。 |
+| `useMotionSpeedScale` | `false` | 开启后，实际倍率为 `stateSpeed × MotionSpeedScale`，跟随游戏当前动作速度档位。外部会话的播放倍率由调用方控制。 |
 | `loop` | false | 是否循环角色动作。显式资源配置默认单次播放；自动导入及仅填写参数的同名配置默认循环。目前带音乐不能循环：true 时不应设置 audioFile/audioAsset，volume=0 也不能绕过限制。 |
 
 单次播放并添加音乐：
@@ -238,10 +353,13 @@ MP3 也可用精简配置；将此文件放在对应 Unity bundle 旁：
 
 | 参数 | 默认值 | 含义与限制 |
 | --- | --- | --- |
-| `requiresHands` | true | 是否要求双手可用，手铐等原版状态仍会限制。只有 bodyMask=LowerBody 且 writeFaceMorphs=false 时才允许 false；不会绕过其他状态检查。 |
-| `requiresStanding` | true | 是否要求站立，蹲下或坐下时受限。false 仅取消这一要求，不强制退出特殊交互或绕过原版状态检查。 |
+| `requirements.requiresHands` | true | 是否要求双手可用。只有 `bodyMask` 为 `LowerBody` 且 `writeFaceMorphs` 为 `false` 时才可设为 `false`。 |
+| `requirements.posture` | `Standing` | `Standing` 要求站立，`Any` 放宽姿势限制，`NativeChair` 要求在原版椅子上坐定。 |
+| `requirements.frontExposure` | false | 按原版服装和装扮判定要求正面外露。 |
 | `showInRing` | true | 是否显示新增动作的转盘入口。替换原动作的资源由管理页选择，不因填写 true 而强制进入转盘。 |
 | `followFaceCamera` | true | 是否允许原版面部小摄像机跟随，还需设置页总开关开启。它不控制 MMD 配套主镜头或原动作替换的镜头轨道。 |
+
+旧包的顶层 `requiresHands`、`requiresStanding`、`requiresSitting` 和 `requiresFrontExposure` 继续可用。与 `requirements` 同时填写时，重叠条件需要一致。外部会话沿用调用方传给 `TryBeginAction` 的起播条件。
 
 腿部静音循环：
 
@@ -251,7 +369,7 @@ MP3 也可用精简配置；将此文件放在对应 Unity bundle 旁：
   "clipAsset": "Pose",
   "loop": true,
   "bodyMask": "LowerBody",
-  "requiresHands": false,
+  "requirements": { "requiresHands": false },
   "writeFaceMorphs": false
 }
 ```
@@ -341,18 +459,18 @@ args 字段名和枚举名按表中大小写填写。音效名如 FootStepSneake
 | 值 | 读取的原版动作 |
 | --- | --- |
 | None、Interaction | 无额外数值。 |
-| Pose | HipShake |
-| Onani | OnaniNormal |
+| Pose | 扭动屁股（`HipShake`） |
+| Onani | 自慰（`OnaniNormal`） |
 | Dildo | UseDildoWallPussy1 |
 | DildoFella | UseDildoWallFella1 |
 | DildoWait | UseDildoWallWaitPussy |
-| SitDildo | SitDildo |
-| Sex | SexStandBack |
+| SitDildo | 假阳具自慰（`SitDildo`） |
+| Sex | 站立后入位（`SexStandBack`） |
 | Pee | PeeNormal |
 
 预设读取当前游戏主数据中某个代表动作的数值，同类动作之间仍可能有差异。排尿许可、姿势任务、膀胱补充和体力消耗分别由对应字段控制。
 
-推荐把属性直接写在 JSON 根级，也可放入 stats 对象；根级同名字段优先。例如 ecstasyPerSecond=0 会覆盖 stats 内的同名值，关闭本动作的快感贡献。
+新动作包建议把数值和排尿许可写在 `stats` 对象内，`nativeKind` 和 `poseMission` 写在根级。已有配置仍可在根级直接填写属性。同一属性在两处填写时，以根级值为准，包括 `0` 和 `false`。两处取值不同时，日志会记录 `ACTION_STAT_OVERRIDE`。
 
 全部属性字段：
 
@@ -380,7 +498,7 @@ CatPose 增加基础快感 0.1/秒，并计入姿势任务：
 ```json
 {
   "poseMission": true,
-  "ecstasyPerSecond": 0.1
+  "stats": { "ecstasyPerSecond": 0.1 }
 }
 ```
 
@@ -389,7 +507,7 @@ V-sign 在膀胱有存量时排尿，并计入姿势任务：
 ```json
 {
   "poseMission": true,
-  "canStartPee": true
+  "stats": { "canStartPee": true }
 }
 ```
 
@@ -402,6 +520,7 @@ V-sign 在膀胱有存量时排尿，并计入姿势任务：
 | --- | --- | --- |
 | bundle、clipAsset | 指定播放资源 | 提供候选，按实际 clip 名匹配原版槽位。 |
 | id、displayName、description | 标识和显示名称 | id 保存所选来源，原动作仍显示游戏本地化名称。 |
+| `stateSpeed`、`useMotionSpeedScale` | 按顶层配置调整动作进度。 | 播放速度由原版状态机控制。 |
 | 音乐、延迟、音量、loop | 使用本 JSON 配置 | 不另播 JSON 音乐；循环由原版状态机决定。 |
 | 范围、位移、表情、条件、面部镜头 | 控制独立采样与播放 | 使用原版动作流程，不以 JSON 接管规则覆盖原版。 |
 | JSON 事件、useClipEvents | 由插件事件调度器处理 | 不执行 JSON 事件；片段内置事件由原生 Animator 与接收器处理。 |
@@ -430,7 +549,7 @@ V-sign 在膀胱有存量时排尿，并计入姿势任务：
 - **替换未立即生效：** 关闭菜单、退出当前动作并站起，等待原版站立待机。
 - **循环配置加载失败：** 检查是否仍设置音频。音量为 0 的音频也不允许循环。
 - **两手不合拢或脚部不贴地：** 骨架比例可能不同，不保证精确接触自动适配。
-- **属性没有变化：** 修改 JSON 后重启游戏，检查配置是否与 bundle 同名、插件是否支持所填参数，并查看 ACTION_STATS 中的实际值。原动作替换的数值由原版流程计算。
+- **属性没有变化：** 修改 JSON 后重启游戏，核对配置对应的 Bundle、字段名和 `ACTION_STATS` 中的实际值。原动作替换的数值由原版流程计算。
 - **不能排尿或任务没有进度：** 排尿需要膀胱有存量且未禁用排尿；姿势任务需要开启 poseMission，并满足原版暴露和任务区域条件。
 - **提前停止：** 快感达到原版高潮条件或体力耗尽时会停止自定义动作；另外，商场某些位置播放部分动作可能提前退出，属于已知问题。
 
@@ -447,7 +566,7 @@ V-sign 在膀胱有存量时排尿，并计入姿势任务：
 
 ### 升级兼容
 
-- 从 Seleka2 前缀版本升级时，请运行安装脚本迁移动作与配置。安装器会备份移走旧 DLL，保留已有 SFM 配置；手动升级需先移走旧 DLL，避免重复加载。
+- 从 Seleka2 前缀版本升级时，先备份旧配置和动作文件，将需要保留的内容迁移到对应的 SFM 目录或配置文件，再把旧 DLL 移出插件目录后启动游戏。
 - 从使用 `BepInEx/plugins/AnimReplacer/` 的试用版升级时，将资源包移至 `Actions/` 并重新选择替换资源和转盘快捷槽。`[LegacyAnimations] Directory` 不生效。
 - 替换来源需在本插件中选择，原 AnimReplacer 的勾选记录不会自动导入。同一原动画应由一个插件负责替换。
 

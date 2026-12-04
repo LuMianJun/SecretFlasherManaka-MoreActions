@@ -1,10 +1,15 @@
 using UnityEngine;
 namespace SFM.Actions;
 
+internal sealed record LoadedBreastSize(AnimationClip Small, AnimationClip Big, float SmallThreshold, float MiddleThreshold, float BigThreshold);
+
 internal sealed class LoadedAction
 {
     internal ActionDefinition Definition;
     internal AnimationClip Clip;
+    internal AnimationClip[] AlternateClips { get; set; }
+    internal LoadedBreastSize[] SizeBlends { get; set; }
+    internal AnimationClip[] SizeClips { get; set; }
     internal AnimationClip IkuClip;
     internal AudioClip Audio;
     internal bool IsValid => Definition.RuntimeSource != null || Clip != null;

@@ -100,12 +100,14 @@ void Frame(double time)
 {
     AudioSettings.dspTime = time; Time.frameCount++; driver.BeforeNativeUpdate(player); driver.Tick(player); driver.Apply();
 }
-void Start(ActionDefinition def, AnimationClip clip = null, float audioLength=0, IActionSource runtimeSource=null, IActionPose playbackPose=null)
+void Start(ActionDefinition def, AnimationClip clip = null, float audioLength=0, IActionSource runtimeSource=null, IActionPose playbackPose=null,
+    Action<PlayerStateModel> preparePlayer = null)
 {
     driver?.OnDestroy(); InputManager.Down.Clear(); InputManager.Move=default; GameStateFacade.Handcuffed=false;
     InputResolver.RingShortcutInput=ExposureUnnoticed2.ObjectUI.InGame.RingMenu.RingMenuParentView.RingItemType.None;
     Time.timeScale=1;Time.deltaTime=1/60f;InGameUiManager.Instance.IsOpenSomeUi=false;InGameUiManager.Instance.IsOpenSomeCancelInputUi=false;InGameUiManager.Instance.IsOpenFade=false;
     player=new PlayerController(); PlayerController.Instance=player; PlayerFacade.Instance.pca=player.Pca;
+    preparePlayer?.Invoke(player.Pca.PlayerState);
     ActionRegistry.RegisterRuntime(def,runtimeSource ?? new Source(),root,"validation");
     loaded=new LoadedAction{NextPose=playbackPose,Definition=ActionRegistry.Get(def.Id),Clip=clip, Audio=audioLength>0?new AudioClip{length=audioLength}:null}; ActionAssets.Items[def.Id]=loaded;
     driver=new ActionDriver(IntPtr.Zero); ActionDriver.Current=driver; Time.frameCount++; driver.Tick(player); driver.Request(def.Id); Frame(0);
@@ -122,6 +124,52 @@ try
     player.Pca.PlayerState.IsEcstasyMotion=true;Check(!driver.TryGetStats(player.Pca.PlayerState,out _),"Native ecstasy immediately blocks stat contributions");
     Frame(.3);Check(!driver.Playing,"Native ecstasy retains existing stop-and-handoff logic");
     Check(!driver.TryGetStats(player.Pca.PlayerState,out _),"Stopped actual driver cannot contribute stats");
+
+    var seated = Definition();
+    seated.RequiresSitting = true;
+    seated.RequiresStanding = false;
+    seated.Stats.EcstasyPerSecond = .1f;
+    var chair = new ExposureUnnoticed2.Object3D.ScenePlops.ChairSitController.ChairSitController();
+    Start(seated, preparePlayer: state =>
+    {
+        state.CurrentAction.Type = ActionType.SitDown;
+        state.IsSit = true;
+        state.LastChairSitController = chair;
+    });
+    var seatedState = player.Pca.PlayerState;
+    Check(!driver.TryGetStats(seatedState, out _), "Seated stats wait for actual playback");
+    Frame(.2);
+    Check(driver.TryGetStats(seatedState, out var seatedStats) && seatedStats.EcstasyPerSecond == .1f,
+        "The same native chair permits seated action stats during playback");
+    Time.timeScale = 0;
+    Check(!driver.TryGetStats(seatedState, out _), "Paused seated playback does not contribute stats");
+    Time.timeScale = 1;
+    InGameUiManager.Instance.IsOpenSomeUi = true;
+    Check(!driver.TryGetStats(seatedState, out _), "Seated stats pause when a game menu opens");
+    InGameUiManager.Instance.IsOpenSomeUi = false;
+    seatedState.IsSit = false;
+    Check(!driver.TryGetStats(seatedState, out _), "Standing up blocks stats immediately");
+    seatedState.IsSit = true;
+    seatedState.LastChairSitController = new();
+    Check(!driver.TryGetStats(seatedState, out _), "Changing chairs blocks stats even while still seated");
+    seatedState.LastChairSitController = chair;
+    driver.Stop("seated validation");
+    Check(!driver.TryGetStats(seatedState, out _), "Stopping seated playback ends its stat contribution");
+
+    var variableSpeed = Definition();
+    variableSpeed.StateSpeed = 1.5f;
+    variableSpeed.UseMotionSpeedScale = true;
+    Start(variableSpeed, audioLength: 2, preparePlayer: _ => player.Pca.Animator.MotionSpeedScale = .5f);
+    Frame(.3);
+    Check(Math.Abs(ActionPlaybackApi.PlaybackPositionSeconds - .15) < 1e-5,
+        "Standalone pose uses the product of the configured and native speed");
+    player.Pca.Animator.MotionSpeedScale = 1f;
+    Frame(.5);
+    Check(Math.Abs(ActionPlaybackApi.PlaybackPositionSeconds - .45) < 1e-5,
+        "Changing native speed advances the current pose without jumping to the new timeline");
+    Check(Math.Abs(ActionPlaybackApi.AudioPositionSeconds.GetValueOrDefault() - .4) < 1e-5,
+        "Animation speed leaves the audio timeline in DSP seconds");
+
     void NativeSetup(ActionDefinition def=null,IActionSource source=null,int type=50001)
     {
         Start(def??Definition(),runtimeSource:source);driver.Stop("native setup");loaded.Creates=0;loaded.LastPose=null;

@@ -15,6 +15,7 @@ internal static class ActionBundleImport
     static string root, provider;
     static Task<string[]> discovery;
     static Queue<string> pending;
+    static HashSet<string> singleBundleFolders;
     static string file;
     static AssetBundleCreateRequest opening;
     static AssetBundle bundle;
@@ -38,7 +39,7 @@ internal static class ActionBundleImport
     static string[] Discover(string root)
     {
         if (!Directory.Exists(root)) return Array.Empty<string>();
-        var used = UsedBundles(root);
+        var used = UsedBundles(root, out var directoryOptions);
         var found = new List<string>();
         foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
         {
@@ -52,28 +53,42 @@ internal static class ActionBundleImport
                 if (magic[0] != (byte)'U' || magic[1] != (byte)'n' || magic[2] != (byte)'i' || magic[3] != (byte)'t' ||
                     magic[4] != (byte)'y' || magic[5] != (byte)'F' || magic[6] != (byte)'S') continue;
                 found.Add(full);
+                directoryOptions.Remove(Path.GetDirectoryName(full));
             }
             catch { }
         }
+        foreach (string folder in directoryOptions)
+            Plugin.LogSource?.LogWarning($"ACTION_BUNDLE_OPTIONS_UNBOUND file={Path.Combine(folder, "action.json")} reason=no automatic bundle in the same directory");
         return found.OrderBy(p => p, StringComparer.Ordinal).ToArray();
     }
 
     // A bundle referenced by a JSON action pack belongs to that pack; importing
     // it again would duplicate every clip.
-    static HashSet<string> UsedBundles(string root)
+    static HashSet<string> UsedBundles(string root, out HashSet<string> directoryOptions)
     {
+        directoryOptions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var json in Directory.GetFiles(root, "*.action.json", SearchOption.AllDirectories))
+        foreach (var json in UnityActionIdentity.FindManifests(root))
         {
             try
             {
                 using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(json));
                 string relative = null;
+                bool explicitManifest = false;
                 foreach (var property in document.RootElement.EnumerateObject())
+                {
                     if (property.Name.Equals("bundle", StringComparison.OrdinalIgnoreCase))
+                    {
+                        explicitManifest = true;
                         relative = property.Value.GetString();
+                    }
+                    else if (property.Name.Equals("clipAsset", StringComparison.OrdinalIgnoreCase))
+                        explicitManifest = true;
+                }
+                if (!explicitManifest && Path.GetFileName(json).Equals("action.json", StringComparison.OrdinalIgnoreCase))
+                    directoryOptions.Add(Path.GetDirectoryName(json));
                 if (string.IsNullOrWhiteSpace(relative)) continue;
-                used.Add(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(json), relative)));
+                used.Add(UnityActionIdentity.ResolvePackFile(Path.GetDirectoryName(json), relative));
             }
             catch { }
         }
@@ -166,7 +181,10 @@ internal static class ActionBundleImport
             if (discovery != null)
             {
                 if (!discovery.IsCompleted) return;
-                pending = new Queue<string>(discovery.GetAwaiter().GetResult()); discovery = null;
+                var files = discovery.GetAwaiter().GetResult();
+                singleBundleFolders = files.GroupBy(Path.GetDirectoryName, StringComparer.OrdinalIgnoreCase)
+                    .Where(group => group.Count() == 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                pending = new Queue<string>(files); discovery = null;
                 Plugin.LogSource.LogInfo("ACTION_BUNDLES_DISCOVERED bundles=" + pending.Count);
             }
             if (pending == null) return;
@@ -175,9 +193,9 @@ internal static class ActionBundleImport
                 if (!opening.isDone) return;
                 bundle = opening.assetBundle; opening = null;
                 if (bundle == null) throw new InvalidDataException("Bundle could not load; check duplicate internal bundle names");
-                overrideJson = UnityActionOverrides.Read(file);
+                overrideJson = UnityActionOverrides.Read(file, singleBundleFolders.Contains(Path.GetDirectoryName(file)));
                 var names = bundle.GetAllAssetNames().ToArray();
-                var reference = ActionIkuAssets.BundleSetting(overrideJson, file);
+                var reference = overrideJson == null ? null : ActionConfiguration.Parse(overrideJson).EffectiveIkuClipAsset;
                 ikuClip = ActionIkuAssets.Load(bundle, names, reference, file, out var ikuPath);
                 if (ikuClip != null) { ikuClip.hideFlags = HideFlags.HideAndDontSave; clips.Add(ikuClip); }
                 assets = new Queue<string>(names.Where(n => n != ikuPath && n.EndsWith(".anim", StringComparison.OrdinalIgnoreCase))
@@ -207,7 +225,7 @@ internal static class ActionBundleImport
 
     internal static void Clear()
     {
-        discovery = null; pending = null;
+        discovery = null; pending = null; singleBundleFolders = null;
         if (provider != null) ActionRegistry.UnregisterProvider(provider);
         try { CloseBundle(); }
         finally

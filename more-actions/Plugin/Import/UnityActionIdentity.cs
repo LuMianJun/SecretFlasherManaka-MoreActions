@@ -1,10 +1,25 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace SFM.Actions;
 
 internal static class UnityActionIdentity
 {
+    internal static IEnumerable<string> FindManifests(string root) =>
+        Directory.EnumerateFiles(root, "action.json", SearchOption.AllDirectories)
+            .Concat(Directory.EnumerateFiles(root, "*.action.json", SearchOption.AllDirectories));
+    internal static string ResolvePackFile(string root, string relative)
+    {
+        if (Path.IsPathRooted(relative)) throw new ArgumentException("Pack files must use relative paths");
+        var path = Path.GetFullPath(Path.Combine(root, relative));
+        if (!path.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("File escapes its pack directory");
+        if (!File.Exists(path)) throw new FileNotFoundException("Pack file missing", path);
+        return path;
+    }
+
+
     internal static string LegacyBundleId(string relative, string asset)
         => ("bundle:" + relative.Replace('\\', '/') + ":" + asset).Replace(',', '_');
     static string Part(string value)=>value.Replace("%","%25").Replace(",","%2C").Replace("/","%2F").Replace("\\","%5C");

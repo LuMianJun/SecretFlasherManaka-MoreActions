@@ -84,6 +84,8 @@ namespace SFM.Actions
     public enum ActionBodyMask { FullBody, UpperBody, LowerBody }
     public sealed class ActionDefinition
     {
+        public float StateSpeed { get; set; } = 1f;
+        public bool UseMotionSpeedScale { get; set; }
         public string Id { get; set; } = "";
         public string ProviderId { get; set; } = "";
         public string DisplayName { get; set; } = "";
@@ -96,7 +98,7 @@ namespace SFM.Actions
         public ActionEventDefinition[] OnStart { get; set; } = Array.Empty<ActionEventDefinition>();
         public ActionEventDefinition[] OnFinish { get; set; } = Array.Empty<ActionEventDefinition>();
         public ActionEventDefinition[] OnCancel { get; set; } = Array.Empty<ActionEventDefinition>();
-        public bool RequiresHands = true, RequiresStanding = true;
+        public bool RequiresHands = true, RequiresStanding = true, RequiresSitting, RequiresFrontExposure;
         public ActionBodyMask BodyMask;
         public string[] BonePaths = Array.Empty<string>();
     }

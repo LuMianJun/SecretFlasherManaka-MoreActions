@@ -58,6 +58,26 @@ internal static class ActionStatsSchema
     static readonly string[] fields = { "ecstasyPerSecond", "dokidokiAdd", "moisturePerSecond",
         "staminaPerSecond", "strange", "strangenessScale", "discomfort", "canStartPee" };
 
+    internal static bool IsFlatField(string name) => fields.Contains(name, StringComparer.OrdinalIgnoreCase);
+
+    internal static void ApplyOverrides(ActionStatsDefinition stats, ActionStatsDefinition flat, Action<string> warn)
+    {
+        T? Select<T>(string field, T? nested, T? top) where T : struct
+        {
+            if (nested.HasValue && top.HasValue && !EqualityComparer<T>.Default.Equals(nested.Value, top.Value))
+                warn(FormattableString.Invariant($"stats.{field}={nested.Value} ignored; using top-level {field}={top.Value}"));
+            return top ?? nested;
+        }
+        stats.EcstasyPerSecond = Select("ecstasyPerSecond", stats.EcstasyPerSecond, flat.EcstasyPerSecond);
+        stats.DokidokiAdd = Select("dokidokiAdd", stats.DokidokiAdd, flat.DokidokiAdd);
+        stats.MoisturePerSecond = Select("moisturePerSecond", stats.MoisturePerSecond, flat.MoisturePerSecond);
+        stats.StaminaPerSecond = Select("staminaPerSecond", stats.StaminaPerSecond, flat.StaminaPerSecond);
+        stats.Strange = Select("strange", stats.Strange, flat.Strange);
+        stats.StrangenessScale = Select("strangenessScale", stats.StrangenessScale, flat.StrangenessScale);
+        stats.Discomfort = Select("discomfort", stats.Discomfort, flat.Discomfort);
+        stats.CanStartPee = Select("canStartPee", stats.CanStartPee, flat.CanStartPee);
+    }
+
     internal static void Validate(ActionDefinition action)
     {
         if(action.NativeKind==null||!Presets.ContainsKey(action.NativeKind))throw new ArgumentException("Unknown nativeKind");
@@ -77,7 +97,7 @@ internal static class ActionStatsSchema
             bool stats=property.Name.Equals("stats",StringComparison.OrdinalIgnoreCase);
             bool kind=property.Name.Equals("nativeKind",StringComparison.OrdinalIgnoreCase);
             bool mission=property.Name.Equals("poseMission",StringComparison.OrdinalIgnoreCase);
-            bool flat=fields.Contains(property.Name,StringComparer.OrdinalIgnoreCase);
+            bool flat=IsFlatField(property.Name);
             if(!stats&&!kind&&!mission&&!flat)continue;
             if(!top.Add(property.Name)||property.Value.ValueKind==JsonValueKind.Null)
                 throw new ArgumentException("Duplicate or null action property: "+property.Name);

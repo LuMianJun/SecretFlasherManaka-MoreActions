@@ -51,6 +51,8 @@ public sealed class Transform : Object
     public Transform Find(string path) { var current=this; foreach(var part in path.Split('/')) { current=current.Children.FirstOrDefault(c=>c.name==part); if(current==null) return null; } return current; }
     public bool IsChildOf(Transform root) { for(var t=this;t!=null;t=t.parent) if(t==root) return true; return false; }
     public Vector3 InverseTransformVector(Vector3 value) => worldToLocalMatrix.Vector(value);
+    public Vector3 TransformPoint(Vector3 value) => localToWorldMatrix.Point(value);
+    public Vector3 InverseTransformPoint(Vector3 value) => worldToLocalMatrix.Point(value);
     public T GetComponent<T>() where T:class => gameObject.GetComponent<T>();
     public T[] GetComponentsInChildren<T>(bool inactive)=>gameObject.GetComponentsInChildren<T>(inactive);
 }

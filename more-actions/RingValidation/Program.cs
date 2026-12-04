@@ -103,9 +103,10 @@ namespace ExposureUnnoticed2.ObjectUI.InGame.RingMenu
     {
         public enum RingMenuType { Common, Skill, Skill3, Skill4, Skill5, Skill6, Skill7, Skill8 }
         public enum RingItemType { None }
-        public enum RingMenuOverrideType { None, Special }
+        public enum RingMenuOverrideType { None, Special, SittingChair }
         public RingMenuOverrideType currentOverrideType; public RingMenuType currentOpenType;
         public Il2CppReferenceArray<RingMenuItemModel> commonRingMenuModel;
+        public Il2CppReferenceArray<RingMenuItemModel> sittingRingMenuModel;
         public int maxRingIndexSkill, maxRingIndexCommon, NativeSelections;
         public RingMenuItemModel lastInvokeModelCommon, lastInvokeModelSkill, lastInvokeModelSkill3, lastInvokeModelSkill4, lastInvokeModelSkill5, lastInvokeModelSkill6, lastInvokeModelSkill7, lastInvokeModelSkill8;
         public int CurrentRingIndexCommon, CurrentRingIndexSkill, CurrentRingIndexSkill3, CurrentRingIndexSkill4, CurrentRingIndexSkill5, CurrentRingIndexSkill6, CurrentRingIndexSkill7, CurrentRingIndexSkill8;
@@ -121,7 +122,17 @@ namespace ExposureUnnoticed2.ObjectUI.InGame.RingMenu
     }
 }
 namespace ExposureUnnoticed2.Scripts.Base { public static class Localizer {} }
-namespace ExposureUnnoticed2.Scripts.InGame { public static class InputManager { public enum InputType { SkillRingMenu, SkillRingMenu3, SkillRingMenu4, SkillRingMenu5, SkillRingMenu6, SkillRingMenu7, SkillRingMenu8 } } }
+namespace ExposureUnnoticed2.Scripts.InGame
+{
+    public static class InputManager { public enum InputType { SkillRingMenu, SkillRingMenu3, SkillRingMenu4, SkillRingMenu5, SkillRingMenu6, SkillRingMenu7, SkillRingMenu8 } }
+    public sealed class GameStateData { public int RingShortcutModelIndexCommon = -1; }
+    public static class GameState { public static GameStateData GameStateData; }
+}
+namespace ExposureUnnoticed2.Object3D.Player.Scripts
+{
+    public sealed class PlayerController { public static PlayerController Instance; public Accessor Pca; }
+    public sealed class Accessor { public object PlayerState; }
+}
 namespace ExposureUnnoticed2.Object3D.IngameManager
 {
     public sealed class InGameUiManager { public static InGameUiManager Instance; public bool IsOpenSomeUi; }
@@ -130,7 +141,7 @@ namespace ExposureUnnoticed2.Object3D.IngameManager
 namespace SFM.Actions
 {
     internal static class ActionNames { internal static string Display(ActionDefinition definition)=>definition.DisplayName; }
-    public sealed class ActionDefinition { public string Id, DisplayName; public bool ShowInRing = true; }
+    public sealed class ActionDefinition { public string Id, DisplayName; public bool ShowInRing = true; public bool RequiresSitting {get;set;} }
     public static class ActionRegistry
     {
         public static Dictionary<string,string> Aliases=new();
@@ -141,5 +152,11 @@ namespace SFM.Actions
     }
     public sealed class Logger { public void LogInfo(string text) {} public void LogWarning(string text) {} }
     public static class Plugin { public static Logger LogSource = new(); }
-    public sealed class ActionDriver { public static ActionDriver Current; public void Request(string id) {} }
+    public sealed class ActionDriver
+    {
+        public static ActionDriver Current;
+        internal static bool CanListSeatedActions(object state) => false;
+        internal static object NativeSeatedChair(object state) => null;
+        public void Request(string id) {}
+    }
 }

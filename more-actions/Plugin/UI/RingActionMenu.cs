@@ -4,6 +4,7 @@ using BepInEx.Configuration;
 using HarmonyLib;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using ExposureUnnoticed2.Object3D.Player.Scripts;
 using ExposureUnnoticed2.ObjectUI.InGame.RingMenu;
 using ExposureUnnoticed2.Scripts.Base;
 using ExposureUnnoticed2.Scripts.InGame;
@@ -17,7 +18,14 @@ internal static class RingActionMenu
     static RingMenuParentView owner;
     static RingMenuItemModel[][] models;
     static int revision = -1;
-    internal sealed class OpenState { internal RingMenuParentView Parent; internal Il2CppReferenceArray<RingMenuItemModel> Original; }
+    internal sealed class OpenState
+    {
+        internal RingMenuParentView Parent;
+        internal Il2CppReferenceArray<RingMenuItemModel> Original;
+        internal GameStateData SeatedShortcutState;
+        internal int OriginalShortcut;
+        internal bool Restored;
+    }
     internal static int PageStart(int nativeCount) => checked((nativeCount + 7) / 8 * 8);
     internal static string Key(string id) => "mod_moreactions_" + id;
     internal static string FromKey(string key) => key != null && key.StartsWith("mod_moreactions_", StringComparison.Ordinal) && ActionRegistry.Get(key.Substring(16)) != null ? key.Substring(16) : null;
@@ -41,7 +49,7 @@ internal static class RingActionMenu
     {
         if (owner == parent && revision == ActionRegistry.Revision && models != null) return;
         owner = parent; revision = ActionRegistry.Revision;
-        var items = ActionRegistry.GetAll().Where(d => d.ShowInRing).ToArray(); models = new RingMenuItemModel[8][];
+        var items = ActionRegistry.GetAll().Where(d => d.ShowInRing && !d.RequiresSitting).ToArray(); models = new RingMenuItemModel[8][];
         int first = PageStart(parent.commonRingMenuModel.Length);
         for (int slot = 0; slot < 8; slot++)
         {
@@ -68,7 +76,7 @@ internal static class RingActionMenu
     }
     static void Select(RingMenuParentView parent, int slot, RingMenuItemModel model, string id)
     {
-        if(ActionRegistry.Get(id)?.ShowInRing!=true)return;
+        if(ActionRegistry.Get(id) is not { ShowInRing: true, RequiresSitting: false })return;
         Save(slot, id); SetLast(parent, slot, model); ActionDriver.Current?.Request(id);
     }
 
@@ -80,9 +88,9 @@ internal static class RingActionMenu
         {
             if (slot == 0 && parent.currentOverrideType != RingMenuParentView.RingMenuOverrideType.None) continue;
             var definition=ActionRegistry.Get(saved[slot]);
-            if(definition!=null&&!definition.ShowInRing){Save(slot,"");saved[slot]="";}
+            if(definition!=null&&(!definition.ShowInRing||definition.RequiresSitting)){Save(slot,"");saved[slot]="";}
             var lastId=FromKey(Last(parent,slot)?.NameKey);
-            if(lastId!=null&&ActionRegistry.Get(lastId)?.ShowInRing==false)SetLast(parent,slot,null);
+            if(lastId!=null&&ActionRegistry.Get(lastId) is not { ShowInRing: true, RequiresSitting: false })SetLast(parent,slot,null);
             var selected = models[slot].FirstOrDefault(m => FromKey(m.NameKey) == saved[slot]);
             if (selected != null) SetLast(parent, slot, selected);
         }
@@ -90,7 +98,11 @@ internal static class RingActionMenu
 
     internal static OpenState BeginOpen(RingMenuParentView parent, RingMenuParentView.RingMenuType type)
     {
-        if (type == RingMenuParentView.RingMenuType.Common && parent.currentOverrideType != RingMenuParentView.RingMenuOverrideType.None) return null;
+        if (type == RingMenuParentView.RingMenuType.Common && parent.currentOverrideType != RingMenuParentView.RingMenuOverrideType.SittingChair
+            && ActionDriver.CanListSeatedActions(PlayerController.Instance?.Pca?.PlayerState))
+            Plugin.LogSource?.LogInfo($"ACTION_SEATED_RING added=0 override={parent.currentOverrideType}");
+        if (type == RingMenuParentView.RingMenuType.Common && parent.currentOverrideType != RingMenuParentView.RingMenuOverrideType.None)
+            return parent.currentOverrideType == RingMenuParentView.RingMenuOverrideType.SittingChair ? BeginSeatedOpen(parent) : null;
         Ensure(parent); int slot = (int)type; if (slot < 0 || slot >= 8) return null;
         // Native Common recomputes its page count on every open. Skill slots
         // reuse an initialization-time count, including when creating views.
@@ -106,10 +118,86 @@ internal static class RingActionMenu
         for (int i = 0; i < models[slot].Length; i++) { models[slot][i].Index = first + i; combined[first + i] = models[slot][i]; }
         parent.commonRingMenuModel = combined; return new OpenState { Parent = parent, Original = original };
     }
-    internal static void RestoreArray(OpenState state) { if (state?.Parent != null) state.Parent.commonRingMenuModel = state.Original; }
+    static OpenState BeginSeatedOpen(RingMenuParentView parent)
+    {
+        // The native chair ring can open before the sit-down animation marks IsSit.
+        if (!ActionDriver.CanListSeatedActions(PlayerController.Instance?.Pca?.PlayerState))
+        {
+            Plugin.LogSource?.LogInfo("ACTION_SEATED_RING added=0 reason=no eligible SitDown action and chair");
+            return null;
+        }
+        var original = parent.sittingRingMenuModel;
+        var state = GameState.GameStateData;
+        if (original == null || state == null) return null;
+        var actions = ActionRegistry.GetAll().Where(d => d.RequiresSitting && d.ShowInRing).ToArray();
+        if (actions.Length == 0) return null;
+
+        var combined = new Il2CppReferenceArray<RingMenuItemModel>(original.Length + actions.Length);
+        for (int i = 0; i < original.Length; i++) combined[i] = original[i];
+        for (int i = 0; i < actions.Length; i++)
+        {
+            string id = actions[i].Id;
+            combined[original.Length + i] = new RingMenuItemModel
+            {
+                Index = original.Length + i,
+                NameKey = Key(id),
+                RingItemType = RingMenuParentView.RingItemType.None,
+                OnSelect = DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(new Action(() => SelectSeated(id)))
+            };
+        }
+        var opening = new OpenState
+        {
+            Parent = parent, Original = original, SeatedShortcutState = state,
+            OriginalShortcut = state.RingShortcutModelIndexCommon
+        };
+        try
+        {
+            parent.sittingRingMenuModel = combined;
+            // The saved standing shortcut may point past the original seat entries.
+            if (opening.OriginalShortcut >= original.Length) state.RingShortcutModelIndexCommon = -1;
+            Plugin.LogSource?.LogInfo($"ACTION_SEATED_RING native={original.Length} added={actions.Length} pages={(combined.Length + 7) / 8}");
+            return opening;
+        }
+        catch
+        {
+            RestoreArray(opening);
+            throw;
+        }
+    }
+
+    static void SelectSeated(string id)
+    {
+        if (ActionRegistry.Get(id) is { ShowInRing: true, RequiresSitting: true }
+            && ActionDriver.NativeSeatedChair(PlayerController.Instance?.Pca?.PlayerState) != null)
+            ActionDriver.Current?.Request(id);
+    }
+
+    internal static void RestoreArray(OpenState state)
+    {
+        if (state == null || state.Restored) return;
+        state.Restored = true;
+        if (state.SeatedShortcutState != null)
+        {
+            if (state.Parent != null) state.Parent.sittingRingMenuModel = state.Original;
+            state.SeatedShortcutState.RingShortcutModelIndexCommon = state.OriginalShortcut;
+        }
+        else if (state.Parent != null) state.Parent.commonRingMenuModel = state.Original;
+    }
     internal static void Decorate(RingMenuParentView parent, Il2CppReferenceArray<RingMenuItemModel> items, ref Il2CppSystem.Action<RingMenuItemModel> callback)
     {
         if (!items.Any(m => m != null && FromKey(m.NameKey) != null)) return;
+        if (parent.currentOpenType == RingMenuParentView.RingMenuType.Common &&
+            parent.currentOverrideType == RingMenuParentView.RingMenuOverrideType.SittingChair)
+        {
+            var nativeSeated = callback;
+            callback = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<RingMenuItemModel>>(new Action<RingMenuItemModel>(model =>
+            {
+                string id = FromKey(model?.NameKey);
+                if (id != null) SelectSeated(id);
+                else nativeSeated.Invoke(model);
+            }));
+            return;
+        }
         int slot = (int)parent.currentOpenType; var selected = models[slot].FirstOrDefault(m => FromKey(m.NameKey) == Choices()[slot]);
         if (selected != null) Page(parent, slot, selected.Index / 8);
         var native = callback;

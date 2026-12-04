@@ -245,6 +245,27 @@ try
     Check(ReferenceEquals(ActionRegistry.Get("bundle:MyPack/pose.bundle:clip.anim"),autoAction),"Legacy bundle paths resolve to the new action identity");
     ActionBundleImport.Clear();
     Check(ActionRegistry.Get("MyPack/Pose")==null&&autoClip.destroyed,"Imported clip cleanup follows the new identity");
+
+    var firstClip = new AnimationClip { name = "First", isHumanMotion = true };
+    var duplicate = new AnimationClip { name = "First", isHumanMotion = true };
+    var last = new AnimationClip { name = "Last", isHumanMotion = true };
+    Pack("AutoFailures/Isolation/poses.bundle", ("a-first.anim", firstClip), ("b-duplicate.anim", duplicate),
+        ("c-shared.anim", firstClip), ("d-last.anim", last));
+    ActionBundleImport.Begin(Path.Combine(root, "AutoFailures"), "auto-isolation");
+    for (int step = 0; step < 500 && ActionRegistry.Get("Isolation/Last") == null; step++)
+    {
+        ActionBundleImport.Tick();
+        Thread.Sleep(1);
+    }
+    Check(ActionRegistry.Get("Isolation/First")?.RuntimeSource is AnimatorActionSource firstSource &&
+        firstSource.Clip == firstClip && !firstClip.destroyed,
+        "The first clip survives both a duplicate ID and a second asset key for the same Unity object");
+    Check(ActionRegistry.Get("Isolation/Last")?.RuntimeSource is AnimatorActionSource after && after.Clip == last,
+        "A valid clip after rejected clips still imports from the same bundle");
+    Check(duplicate.destroyed && !last.destroyed, "Only the unreferenced rejected clip is released at bundle close");
+    Check(Plugin.LogSource.Lines.Any(line => line.Contains("ACTION_BUNDLE_CLIP_REJECTED") && line.Contains("b-duplicate.anim")),
+        "A failed registration identifies the specific clip in the log");
+    ActionBundleImport.Clear();
     ActionRegistry.Entries.Clear();Check(ActionRegistry.Entries.Count==0,"Provider cleanup unregisters actions");
     Console.WriteLine($"PASS {assertions} assertions: action collection, replacements, sampling, multilingual labels and cleanup; offline boundaries, not rendered game verification");
 }

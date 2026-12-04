@@ -47,6 +47,7 @@ public static class ActionRegistry
         var owned = JsonSerializer.Deserialize<ActionDefinition>(JsonSerializer.Serialize(definition));
         owned.BundlePath = files.Bundle; owned.AudioPath = files.Audio; owned.ProviderId = providerId ?? ""; owned.RuntimeSource = source;
         owned.ResolvedIkuClipAsset = definition.ResolvedIkuClipAsset;
+        owned.ExpressionWeights = ActionExpressionFile.Load(owned, packDirectory);
         entries.Add(owned.Id, owned); Revision++; Notify();
     }
 

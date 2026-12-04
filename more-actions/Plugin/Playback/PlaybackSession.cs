@@ -1,3 +1,4 @@
+using ExposureUnnoticed2.Object3D.ScenePlops.ChairSitController;
 using UnityEngine;
 
 namespace SFM.Actions;
@@ -17,6 +18,7 @@ internal sealed class PlaybackSession
     internal readonly ActionStatFrames StatFrames = new();
     internal AudioSource Audio;
     internal Vector3 ExpectedPosition;
-    internal int Revision, ApplyFrame = -1;
+    internal ChairSitController SeatedChair;
+    internal int Revision, ApplyFrame = -1, InteractionFrame = -1;
     internal bool Stopping, AudioPendingWhenPaused;
 }

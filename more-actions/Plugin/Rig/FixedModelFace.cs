@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace SFM.Actions;
@@ -61,7 +62,8 @@ public static class FixedModelFace
         (471, "青ざめ"),
         (472, "涙"),
     };
-    public static IReadOnlyList<int> NativeExpressions { get; } = new int[] { 0, 3, 5, 8, 9, 15, 19, 20, 21, 25, 52, 53, 54, 65, 67, 70, 73, 74, 75, 76, 77, 78, 79, 80, 81, 84, 85, 87, 88, 92, 94, 95, 115, 116, 117, 118, 119, 120, 121, 122, 124, 125, 126, 130, 131, 132, 133, 134, 135, 142, 144, 201, 203, 205, 206, 207, 209, 210, 242, 243, 244, 245, 247, 250, 252, 254, 256, 258, 260, 261, 262, 264, 265, 268, 270, 273, 275, 279, 281, 282, 284, 287, 288, 289, 290, 291, 292, 293, 296, 298, 301, 302, 310, 316, 318, 319, 330, 331, 332, 333, 336, 338, 339, 340, 342, 348, 354, 357, 359, 360, 361, 362, 366, 367, 381, 384, 385, 408, 409, 410, 415, 416, 417, 418, 419, 420, 421, 422, 423, 471 };
+    public static IReadOnlyList<int> NativeExpressions { get; } = ActionExpressionFile.NativeChannels
+        .Select(channel => channel.Index).ToArray();
     static readonly Dictionary<int,(Mesh Mesh,bool Valid)> layouts = new();
 
     public static SkinnedMeshRenderer Find(GameObject target)

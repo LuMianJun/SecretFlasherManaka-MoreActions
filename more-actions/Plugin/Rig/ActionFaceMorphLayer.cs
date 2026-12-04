@@ -22,6 +22,7 @@ public sealed class ActionFaceMorphLayer
         internal SkinnedMeshRenderer Renderer;
         internal int Index;
         internal float Native, Output;
+        internal float? FixedWeight;
     }
     readonly ActionDefinition action;
     readonly List<Channel> channels = new();
@@ -33,7 +34,11 @@ public sealed class ActionFaceMorphLayer
         action = definition;
         if (!action.WriteFaceMorphs || target == null) return;
         var renderer=FixedModelFace.Find(target);
-        if(renderer!=null)foreach(int index in FixedModelFace.NativeExpressions)BindMorph(renderer,index);
+        if(renderer==null)return;
+        foreach(int index in FixedModelFace.NativeExpressions)BindMorph(renderer,index);
+        if (action.ExpressionWeights is { } weights)
+            foreach (var channel in channels)
+                if (weights.TryGetValue(channel.Index, out float weight)) channel.FixedWeight = weight;
     }
 
     // VMD binding registers the declared MMD channels before Begin.
@@ -61,15 +66,17 @@ public sealed class ActionFaceMorphLayer
         {
             if (channel.Renderer == null) continue;
             channel.Native = channel.Renderer.GetBlendShapeWeight(channel.Index);
-            channel.Output = overlay ? channel.Native : 0;
-            if (!overlay) channel.Renderer.SetBlendShapeWeight(channel.Index,0);
+            channel.Output = channel.FixedWeight ?? (overlay ? channel.Native : 0);
+            if (channel.FixedWeight.HasValue || !overlay)
+                channel.Renderer.SetBlendShapeWeight(channel.Index, channel.Output);
         }
         applied = true;
     }
 
     public void Write(SkinnedMeshRenderer renderer, int index, float motionWeight)
     {
-        if (!applied || renderer == null || !float.IsFinite(motionWeight) || !byIndex.TryGetValue((renderer.GetInstanceID(),index),out var channel)) return;
+        if (!applied || renderer == null || !float.IsFinite(motionWeight) ||
+            !byIndex.TryGetValue((renderer.GetInstanceID(),index),out var channel) || channel.FixedWeight.HasValue) return;
         channel.Output = Mathf.Clamp((overlay ? channel.Native : 0) + motionWeight,0,100);
         renderer.SetBlendShapeWeight(index,channel.Output);
     }

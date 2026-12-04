@@ -26,6 +26,10 @@ internal static class ActionAssets
             NativeAudio?.Dispose(); NativeAudio = null;
             if (Assets?.Audio != null) UnityEngine.Object.Destroy(Assets.Audio);
             if (Assets?.Clip != null) UnityEngine.Object.Destroy(Assets.Clip);
+            if (Assets?.AlternateClips != null)
+                foreach (var clip in Assets.AlternateClips) UnityEngine.Object.Destroy(clip);
+            if (Assets?.SizeClips != null)
+                foreach (var sizeClip in Assets.SizeClips) UnityEngine.Object.Destroy(sizeClip);
             if (Assets?.IkuClip != null) UnityEngine.Object.Destroy(Assets.IkuClip);
             Assets = null;
         }
@@ -111,6 +115,9 @@ internal static class ActionAssets
     static LoadedAction LoadBundleAssets(ActionDefinition definition)
     {
         AssetBundle bundle = null; AnimationClip clip = null; AnimationClip iku = null; AudioClip audio = null;
+        var alternatives = new List<AnimationClip>();
+        var sizeClips = new Dictionary<string, AnimationClip>(StringComparer.OrdinalIgnoreCase);
+        LoadedBreastSize[] sizeBlends = null;
         try
         {
             if (definition.RuntimeSource == null)
@@ -119,6 +126,53 @@ internal static class ActionAssets
                 if (bundle == null) throw new Exception("Cannot load action bundle");
                 clip = bundle.LoadAsset<AnimationClip>(definition.ClipAsset);
                 if (clip == null || clip.length <= 0) throw new Exception("Animation clip missing or empty");
+                if (definition.Variants?.AlternateClips is { Length: > 0 } references)
+                {
+                    var names = bundle.GetAllAssetNames();
+                    foreach (string reference in references)
+                    {
+                        var matches = names.Where(asset => ActionIkuAssets.Matches(asset, reference)).ToArray();
+                        if (matches.Length != 1) throw new ArgumentException("Missing or ambiguous alternate clip: " + reference);
+                        var alternate = bundle.LoadAsset<AnimationClip>(matches[0]);
+                        if (alternate == null || alternate == clip || alternatives.Any(other => other == alternate))
+                            throw new ArgumentException("Invalid or repeated alternate clip: " + reference);
+                        alternatives.Add(alternate);
+                        if (!float.IsFinite(alternate.length) || alternate.length <= 0 || alternate.legacy ||
+                            alternate.isHumanMotion != clip.isHumanMotion)
+                            throw new ArgumentException("Alternate clip must match the main clip's animation type: " + reference);
+                        alternate.hideFlags = HideFlags.HideAndDontSave;
+                    }
+                }
+                if (definition.Variants?.BreastSize is { Count: > 0 } sizes)
+                {
+                    if (!clip.isHumanMotion || clip.legacy)
+                        throw new ArgumentException("Breast size blending requires Humanoid clips");
+                    var names = bundle.GetAllAssetNames();
+                    var slots = new[] { definition.ClipAsset }.Concat(definition.Variants.AlternateClips).ToArray();
+                    sizeBlends = new LoadedBreastSize[slots.Length];
+                    AnimationClip LoadSize(string reference)
+                    {
+                        var matches = names.Where(name => ActionIkuAssets.Matches(name, reference)).ToArray();
+                        if (matches.Length != 1) throw new ArgumentException("Missing or ambiguous breastSize clip: " + reference);
+                        if (sizeClips.TryGetValue(matches[0], out var cached)) return cached;
+                        var child = bundle.LoadAsset<AnimationClip>(matches[0]);
+                        if (child == null || child == clip || alternatives.Contains(child))
+                            throw new ArgumentException("Invalid or repeated breastSize clip: " + reference);
+                        sizeClips.Add(matches[0], child);
+                        if (!child.isHumanMotion || child.legacy || !float.IsFinite(child.length) || child.length <= 0)
+                            throw new ArgumentException("Invalid breastSize Humanoid clip: " + reference);
+                        child.hideFlags = HideFlags.HideAndDontSave;
+                        return child;
+                    }
+                    foreach (var (reference, size) in sizes)
+                    {
+                        int index = Array.FindIndex(slots, slot => string.Equals(reference, slot, StringComparison.OrdinalIgnoreCase));
+                        var small = LoadSize(size.SmallClip);
+                        var big = LoadSize(size.BigClip);
+                        if (small == big) throw new ArgumentException("Small and big must use distinct clips: " + reference);
+                        sizeBlends[index] = new LoadedBreastSize(small, big, size.Thresholds[0], size.Thresholds[1], size.Thresholds[2]);
+                    }
+                }
                 if (definition.ResolvedIkuClipAsset != null)
                 {
                     iku = ActionIkuAssets.Load(bundle, new[] { definition.ResolvedIkuClipAsset },
@@ -134,9 +188,19 @@ internal static class ActionAssets
             }
             if (clip != null) clip.hideFlags = HideFlags.HideAndDontSave;
             if (audio != null) audio.hideFlags = HideFlags.HideAndDontSave;
-            return new LoadedAction { Definition = definition, Clip = clip, IkuClip = iku, Audio = audio };
+            return new LoadedAction { Definition = definition, Clip = clip, IkuClip = iku, Audio = audio,
+                SizeBlends = sizeBlends, SizeClips = sizeClips.Values.ToArray(),
+                AlternateClips = alternatives.Count == 0 ? null : alternatives.ToArray() };
         }
-        catch { if (audio != null) UnityEngine.Object.Destroy(audio); if (clip != null) UnityEngine.Object.Destroy(clip); if (iku != null) UnityEngine.Object.Destroy(iku); throw; }
+        catch
+        {
+            if (audio != null) UnityEngine.Object.Destroy(audio);
+            if (clip != null) UnityEngine.Object.Destroy(clip);
+            if (iku != null) UnityEngine.Object.Destroy(iku);
+            foreach (var child in sizeClips.Values) UnityEngine.Object.Destroy(child);
+            foreach (var alternate in alternatives) UnityEngine.Object.Destroy(alternate);
+            throw;
+        }
         finally { if (bundle != null) bundle.Unload(false); }
     }
 

@@ -1,6 +1,7 @@
 #pragma warning disable CS9113 // Adapter constructor parameters mirror production signatures.
 // Offline boundaries only: production driver, scheduler, native adapters and
 // optional NPC registration are linked unchanged by EventValidation.csproj.
+global using ExposureUnnoticed2.Object3D.IngameManager;
 using SFM.Actions;
 using ExposureUnnoticed2.Scripts.Base;
 namespace Il2CppInterop.Runtime.Attributes
@@ -66,6 +67,8 @@ namespace UnityEngine
     {
         public GameObject gameObject = new(); public bool enabled = true, isInitialized = true;
         public bool ActionLayerPresent=true,Transitioning;public string ActionState="Action.NoMotion";
+        public float MotionSpeedScale { get; set; } = 1f;
+        public float GetFloat(string name) => name == "MotionSpeedScale" ? MotionSpeedScale : 0f;
         public int GetLayerIndex(string name)=>name=="Action"&&ActionLayerPresent?1:-1;
         public bool IsInTransition(int layer)=>Transitioning;
         public int layerCount => ActionLayerPresent ? 2 : 1;
@@ -79,7 +82,9 @@ namespace UnityEngine
     public struct Vector3(float x, float y, float z)
     {
         public float x = x, y = y, z = z; public float sqrMagnitude => x*x+y*y+z*z;
+        public static Vector3 operator *(Vector3 value, float scale) => new(value.x*scale,value.y*scale,value.z*scale);
         public static Vector3 operator -(Vector3 a, Vector3 b) => new(a.x-b.x,a.y-b.y,a.z-b.z);
+        public static Vector3 operator +(Vector3 a, Vector3 b) => new(a.x+b.x,a.y+b.y,a.z+b.z);
     }
     public struct Quaternion
     {
@@ -169,7 +174,6 @@ namespace ExposureUnnoticed2.Scripts.Base
         public static HashSet<InputType> Down = new(); public static UnityEngine.Vector3 Move;
         public static bool IsDownFrame(InputType input) => Down.Contains(input); public static UnityEngine.Vector3 GetVector3(InputType input) => Move;
     }
-    public static class InputResolver { public static ExposureUnnoticed2.ObjectUI.InGame.RingMenu.RingMenuParentView.RingItemType RingShortcutInput; }
 }
 namespace ExposureUnnoticed2.Scripts.InGame
 {
@@ -178,10 +182,16 @@ namespace ExposureUnnoticed2.Scripts.InGame
     public sealed class SexManager { public static SexManager Instance; public bool IsSexMode; }
 }
 namespace ExposureUnnoticed2.Scripts.Sound { public static class InGameSoundManager { public enum SeType { FootStepHeel=1, FootStepSneaker=31, Shiofuki=8 } } }
-namespace ExposureUnnoticed2.Master.Action { public enum ActionType { None=-1 } }
+namespace ExposureUnnoticed2.Master.Action { public enum ActionType { None=-1, SitDown=10026 } }
+namespace ExposureUnnoticed2.Object3D.ScenePlops.ChairSitController { public sealed class ChairSitController {} }
 namespace ExposureUnnoticed2.Object3D.IngameManager
 {
-    public sealed class InGameManager { public static InGameManager Instance = new(); public Temp TempInGameState = new(); public sealed class Temp { public bool IsGameOver, IsPlayingSomePerformance, IsTimeStop; } }
+    public sealed class InGameManager
+    {
+        public static InGameManager Instance = new();
+        public Temp TempInGameState = new();
+        public sealed class Temp { public bool IsGameOver, IsPlayingSomePerformance, IsTimeStop; }
+    }
     public sealed class InGameUiManager
     {
         public static InGameUiManager Instance = new();public bool IsOpenSomeCancelInputUi,IsOpenFade;
@@ -245,9 +255,17 @@ namespace ExposureUnnoticed2.Object3D.Player.Scripts
     public sealed class PlayerKneeAdjuster {}
     public sealed class PlayerToeHeelController {}
     public sealed class LookAtController {}
+    public sealed class InputData { public bool JustInteract, Interact; }
+    public sealed class InputResolver
+    {
+        public static ExposureUnnoticed2.ObjectUI.InGame.RingMenu.RingMenuParentView.RingItemType RingShortcutInput;
+        public IntPtr Pointer;
+        public InputData Resolve() => new();
+    }
     public sealed class PlayerController
     {
         public static PlayerController Instance; public UnityEngine.GameObject gameObject = new(); public UnityEngine.Transform transform = new(); public PlayerClassAccessor Pca = new();
+        public InputResolver inputResolver = new();
         public PlayerController() { Pca.CharacterController.transform=transform; Pca.PlayerAction.Pca=Pca; }
     }
     public sealed class PlayerClassAccessor
@@ -272,6 +290,8 @@ namespace ExposureUnnoticed2.Object3D.Player.Scripts
     {
         public enum PlayerState { Idle, Busy } public IntPtr Pointer = (IntPtr)1; public PlayerState CurrentState;
         public bool IsEcstasyMotion, IsCrouch, IsSit,IsGamanBaibu;public float PoseActionCoolTime; public ActionRecord CurrentAction = new();
+        public ExposureUnnoticed2.Master.Action.ActionType TransAction = ExposureUnnoticed2.Master.Action.ActionType.None;
+        public ExposureUnnoticed2.Object3D.ScenePlops.ChairSitController.ChairSitController LastChairSitController;
         public sealed class ActionRecord { public ExposureUnnoticed2.Master.Action.ActionType Type = ExposureUnnoticed2.Master.Action.ActionType.None; }
     }
     public sealed class PlayerAction
@@ -291,6 +311,7 @@ namespace ExposureUnnoticed2.Object3D.Player.Scripts
     public sealed class PlayerFacade
     {
         public static PlayerFacade Instance = new(); public PlayerClassAccessor pca;
+        public int GetExposedBodyPartsByClothesAndCostume() => 1;
         public readonly List<(bool ShowWarning,bool SkipHandcuff,bool SkipCrouch,bool CheckingAvailability)> HandChecks=new();
         public bool CanUseHand(bool showWarning, bool skipHandcuff, bool skipBasket, bool skipPlayingAction, bool skipCrouch)
         {
@@ -375,6 +396,10 @@ namespace SFM.Actions
     // Skeletal samples are a Unity boundary. Keep native IKU state/timing in the linked player.
     internal abstract class ActionPose : IActionPose
     {
+        internal bool HasAlternateClips => false;
+        internal bool UsesBlendTiming => false;
+        internal double MotionTime(double elapsed) => elapsed;
+        internal string CycleClip(double playbackTime) => throw new NotSupportedException();
         internal abstract bool CanPlayIku { get; }
         internal abstract bool ApplyIku(float progress, float weight);
         public abstract int BoneCount { get; }

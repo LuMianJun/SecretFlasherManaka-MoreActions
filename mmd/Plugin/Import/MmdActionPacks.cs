@@ -31,7 +31,7 @@ internal static class MmdActionPacks
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
         CheckFields(root, "id", "displayName", "description", "vmdFile", "audioFile", "faceVmdFile", "lipVmdFile", "cameraVmdFile", "lyricsFile", "referencePose",
-            "audioDelaySeconds", "volume", "loop", "requiresHands", "requiresStanding", "bodyMask",
+            "audioDelaySeconds", "volume", "loop", "stateSpeed", "useMotionSpeedScale", "requirements", "requiresHands", "requiresStanding", "requiresSitting", "requiresFrontExposure", "bodyMask", "expressionFile",
             "writeHipTranslation", "writeFaceMorphs", "keepGameExpressions", "followFaceCamera", "showInRing", "bonePaths", "camera",
             "events", "onStart", "onFinish", "onCancel", "useClipEvents", "nativeKind", "stats", "poseMission", "ecstasyPerSecond", "dokidokiAdd", "moisturePerSecond",
             "staminaPerSecond", "strange", "strangenessScale", "discomfort", "canStartPee");
