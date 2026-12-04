@@ -23,7 +23,8 @@ internal static class ActionBundleImport
     static string overrideJson;
     static AnimationClip ikuClip;
     static AssetBundleRequest loading;
-    static readonly List<AnimationClip> clips = new();
+    static readonly HashSet<AnimationClip> clips = new();
+    static readonly HashSet<AnimationClip> rejectedClips = new();
     static int registered;
     static bool announced;
     internal static int Revision { get; private set; }
@@ -82,6 +83,82 @@ internal static class ActionBundleImport
     static string Id(string relative, string asset)
         => UnityActionIdentity.LegacyBundleId(relative, asset);
 
+    static void RegisterClip(AnimationClip clip)
+    {
+        if (clip == null) throw new InvalidDataException("Asset is not an animation clip");
+        try
+        {
+            if (!float.IsFinite(clip.length) || clip.length < 0) throw new InvalidDataException("Invalid animation clip length");
+            string relative = Path.GetRelativePath(root, file);
+            string directory = Path.GetDirectoryName(file);
+            var source = new AnimatorActionSource(clip, relative, ikuClip);
+            var definition = new ActionDefinition
+            {
+                Id = UnityActionIdentity.ForClip(root, directory, clip.name),
+                DisplayName = GameAnimationNames.Label(clip.name),
+                Description = "Action bundle / " + relative + " / " + clip.name,
+                ShowInRing = !GameAnimationNames.IsOriginal(clip.name),
+                Loop = true
+            };
+            if (overrideJson != null) definition = UnityActionOverrides.Apply(definition, overrideJson);
+            var alias = Id(relative, asset);
+            clip.hideFlags = HideFlags.HideAndDontSave;
+            ActionRegistry.RegisterRuntime(definition, source, directory, provider);
+            clips.Add(clip);
+            registered++; Revision++;
+            ActionRegistry.RegisterAlias(alias, definition.Id);
+            Plugin.LogSource.LogInfo("ACTION_BUNDLE_CLIP_READY id=" + definition.Id + " clip=" + clip.name + " seconds=" + source.Duration + " humanoid=" + clip.isHumanMotion);
+        }
+        catch
+        {
+            // Another asset name in this bundle can still resolve to the same Unity object.
+            rejectedClips.Add(clip);
+            throw;
+        }
+    }
+
+    static bool FinishClips()
+    {
+        try
+        {
+            if (loading != null)
+            {
+                if (!loading.isDone) return false;
+                var value = loading.asset;
+                loading = null;
+                RegisterClip(value == null ? null : value.TryCast<AnimationClip>());
+            }
+            if (assets.Count == 0) return true;
+            asset = assets.Dequeue();
+            loading = bundle.LoadAssetAsync<AnimationClip>(asset);
+            if (loading == null) throw new InvalidDataException("Animation clip request could not start");
+        }
+        catch (Exception e)
+        {
+            loading = null;
+            Plugin.LogSource.LogWarning("ACTION_BUNDLE_CLIP_REJECTED file=" + file + " asset=" + asset + " " + e);
+        }
+        return false;
+    }
+
+    static void CloseBundle()
+    {
+        try { bundle?.Unload(false); }
+        finally
+        {
+            bundle = null; assets = null; loading = null; ikuClip = null;
+            if (rejectedClips.Count != 0)
+            {
+                rejectedClips.ExceptWith(clips);
+                foreach (var action in ActionRegistry.GetAll())
+                    if (action.RuntimeSource is IActionClipSource source) rejectedClips.Remove(source.Clip);
+                foreach (var clip in rejectedClips)
+                    if (clip != null) UnityEngine.Object.Destroy(clip);
+                rejectedClips.Clear();
+            }
+        }
+    }
+
     internal static void Tick()
     {
         try
@@ -106,47 +183,10 @@ internal static class ActionBundleImport
                 assets = new Queue<string>(names.Where(n => n != ikuPath && n.EndsWith(".anim", StringComparison.OrdinalIgnoreCase))
                     .OrderBy(n => n, StringComparer.Ordinal));
             }
-            if (loading != null)
-            {
-                if (!loading.isDone) return;
-                var value = loading.asset; loading = null;
-                var clip = value == null ? null : value.TryCast<AnimationClip>();
-                if (clip == null || !float.IsFinite(clip.length) || clip.length < 0) throw new InvalidDataException("Invalid animation clip");
-                clip.hideFlags = HideFlags.HideAndDontSave;
-                string relative = Path.GetRelativePath(root, file);
-                var source = new AnimatorActionSource(clip, relative, ikuClip);
-                var definition = new ActionDefinition
-                {
-                    Id = UnityActionIdentity.ForClip(root,Path.GetDirectoryName(file),clip.name),
-                    DisplayName = GameAnimationNames.Label(clip.name),
-                    Description = "Action bundle / " + relative + " / " + clip.name,
-                    ShowInRing = !GameAnimationNames.IsOriginal(clip.name),
-                    Loop = true
-                };
-                try
-                {
-                    if(overrideJson!=null)definition=UnityActionOverrides.Apply(definition,overrideJson);
-                    ActionRegistry.RegisterRuntime(definition, source, Path.GetDirectoryName(file), provider);
-                }
-                catch
-                {
-                    var owner=(ActionRegistry.Get(definition.Id)?.RuntimeSource as IActionClipSource)?.Clip;
-                    if(owner!=clip)UnityEngine.Object.Destroy(clip);
-                    throw;
-                }
-                ActionRegistry.RegisterAlias(Id(relative,asset),definition.Id);
-                clips.Add(clip); registered++; Revision++;
-                Plugin.LogSource.LogInfo("ACTION_BUNDLE_CLIP_READY id=" + definition.Id + " clip=" + clip.name + " seconds=" + source.Duration + " humanoid=" + clip.isHumanMotion);
-            }
             if (bundle != null)
             {
-                if (assets.Count > 0)
-                {
-                    asset = assets.Dequeue();
-                    loading = bundle.LoadAssetAsync<AnimationClip>(asset);
-                    return;
-                }
-                bundle.Unload(false); bundle = null; assets = null; ikuClip = null;
+                if (!FinishClips()) return;
+                CloseBundle();
             }
             if (pending.Count > 0) { file = pending.Dequeue(); opening = AssetBundle.LoadFromFileAsync(file); return; }
             if (!announced)
@@ -158,9 +198,9 @@ internal static class ActionBundleImport
         }
         catch (Exception e)
         {
-            Plugin.LogSource.LogWarning("ACTION_BUNDLE_IMPORT_FAILED file=" + file + " asset=" + asset + " " + e);
-            try { bundle?.Unload(false); } catch { }
-            bundle = null; assets = null; loading = null; opening = null; ikuClip = null;
+            Plugin.LogSource.LogWarning("ACTION_BUNDLE_IMPORT_FAILED file=" + file + " " + e);
+            try { CloseBundle(); } catch (Exception cleanup) { Plugin.LogSource.LogWarning("ACTION_BUNDLE_CLEANUP_FAILED " + cleanup); }
+            opening = null;
             if (discovery != null) { discovery = null; pending = new Queue<string>(); }
         }
     }
@@ -169,10 +209,9 @@ internal static class ActionBundleImport
     {
         discovery = null; pending = null;
         if (provider != null) ActionRegistry.UnregisterProvider(provider);
-        try { bundle?.Unload(false); }
+        try { CloseBundle(); }
         finally
         {
-            bundle = null; assets = null; loading = null; ikuClip = null;
             if (opening != null && opening.isDone && opening.assetBundle != null) opening.assetBundle.Unload(true);
             opening = null;
             foreach (var clip in clips) if (clip != null) UnityEngine.Object.Destroy(clip);
