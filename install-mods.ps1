@@ -17,6 +17,7 @@ $allowed += @('BepInEx/plugins/SFMMoreActions/README.zh-CN.md','BepInEx/plugins/
 $allowed += @('BepInEx/plugins/SFMMoreActions/README.en.md','BepInEx/plugins/SFMVmdProbe/README.en.md','BepInEx/plugins/SFMNpcSpectators/README.en.md')
 $allowed += @('BepInEx/plugins/SFMMoreActions/API.zh-CN.md','BepInEx/plugins/SFMMoreActions/API.en.md')
 $allowed += 'BepInEx/plugins/SFMMoreActions/PLAYBACK-FLOW.zh-CN.md'
+$allowed += @('BepInEx/plugins/SFMMoreActions/EXPRESSIONS.zh-CN.md','BepInEx/plugins/SFMMoreActions/EXPRESSIONS.en.md')
 if (@($manifest.file | Sort-Object -Unique).Count -ne $manifest.Count) { throw 'Duplicate package target.' }
 foreach ($name in $required) { if ($name -notin $manifest.file) { throw "Missing required file: $name" } }
 $backupRoot = Join-Path $gameRoot ('BepInEx/unified-vmd-backups/' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff'))

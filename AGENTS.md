@@ -14,3 +14,7 @@
 - 改动玩法、配置字段或默认值时，更新对应的中英文 README。
 - 改动外部 API 的调用方式、参数或生效时机时，更新 `more-actions/API.zh-CN.md` 和 `more-actions/API.en.md`。涉及一帧内的执行顺序时，同时更新 `more-actions/PLAYBACK-FLOW.zh-CN.md`。
 - 以最近一次公开发布包为准，保留其中的对外接口。尚未发布的接口可以调整，文档要注明其适用版本。
+
+## 玩家分发包
+
+ZIP 顶层只放 `BepInEx/`，在 `BepInEx/plugins/` 下保留 `SFMMoreActions/`、`SFMVmdProbe/`、`SFMNpcSpectators/` 三个目录。随包的中英文 README 要写明解压位置和插件依赖，安装说明及本项目的说明链接应能在这三个目录内离线使用。源码、仓库首页和开发用安装脚本留在分发包外。

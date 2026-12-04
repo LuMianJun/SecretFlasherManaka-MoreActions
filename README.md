@@ -21,9 +21,9 @@
 
 ## 安装
 
-先安装 **BepInEx 6 的 IL2CPP 版本**。从本仓库 [Releases](https://github.com/LuMianJun/SecretFlasherManaka-MoreActions/releases) 下载最新安装包，退出游戏后解压，将包内的 `BepInEx` 文件夹合并到游戏根目录即可。
+先安装 BepInEx 6 IL2CPP。退出游戏，将压缩包内的 `BepInEx` 文件夹合并到游戏根目录（`SecretFlasherManaka.exe` 所在目录）。
 
-更新前退出游戏，更多动作与 MMD 配套替换。Seleka2 前缀版本的用户请用包内 `install-mods.ps1` 迁移动作与配置；安装器会备份移走它负责迁移的旧 DLL，迁移后使用 SFM 目录中的插件。
+更新前退出游戏，更多动作与 MMD 配套替换。从 Seleka2 前缀的旧版升级时，先备份动作和配置，迁移到对应的 SFM 目录，再把旧 DLL 移出插件加载目录。
 
 `BepInEx/plugins/SFMMoreActions/body-bones.json` 是更多动作与 MMD 共用的骨骼清单，请与 DLL 一起保留。插件启动时校验并缓存清单；文件缺失或损坏时，日志会报告路径与原因。
 

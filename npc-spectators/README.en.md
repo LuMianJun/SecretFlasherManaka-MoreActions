@@ -11,14 +11,14 @@ The plugin directs NPCs already in the current scene. Animation playback is hand
 ### What you can do
 
 - Manually gather ordinary pedestrians through the settings menu.
-- Automatically gather during specified native actions; the default trigger is HipShake.
+- Automatically gather during specified native actions; the default trigger is Butt Wiggle.
 - Gather during MMD playback when More Actions and MMD are installed.
 
 NPCs approach using game navigation, then stand and face the player. Walls, floors, routes, and NPC states affect whether they can reach a position.
 
 ### Installation
 
-Install NPC Spectators from a Release as described on the [repository home](../README.en.md#installation). Its DLL goes in `BepInEx/plugins/SFMNpcSpectators/`.
+Install BepInEx 6 IL2CPP and exit the game. Extract the archive into the folder containing `SecretFlasherManaka.exe` and merge the `BepInEx` folders. Its DLL goes in `BepInEx/plugins/SFMNpcSpectators/`.
 
 | Installed plugins | Behavior |
 | --- | --- |
@@ -34,7 +34,7 @@ Install NPC Spectators from a Release as described on the [repository home](../R
 
 ### Gather automatically during actions
 
-- **Native actions:** turn on **Native actions** on the same page, close settings, and perform the native HipShake action.
+- **Native actions:** turn on **Native actions** on the same page, close settings, and perform the native Butt Wiggle action.
 - **MMD motions:** install More Actions and MMD, enable **MMD actions** and **All MMD actions**, close settings, and play an MMD motion from the radial menu. With **All MMD actions** off, only listed motions trigger gathering; the default is WAVEFILE.
 
 ### Dismiss and gather elsewhere
@@ -51,7 +51,7 @@ Opening another UI releases current spectator control. A manual request made in 
 
 The configuration is created on first load at `BepInEx/config/local.sfm.npcspectators.cfg`.
 
-The default native trigger is `HipShake`, native ActionType 50002. Set `Triggers/NativeActions` to an empty string to disable listed native triggers, or use comma-separated enum names or numeric IDs, such as `HipShake,Dogeza`. Use actual native actions; `None/-1` is excluded. Native unlock progression still determines which actions the character can perform.
+The default native trigger is Butt Wiggle (`HipShake`), native ActionType 50002. Set `Triggers/NativeActions` to an empty string to disable listed native triggers, or use comma-separated enum names or numeric IDs, such as `HipShake,Dogeza` (Butt Wiggle and Dogeza). Use actual native actions; `None/-1` is excluded. Native unlock progression still determines which actions the character can perform.
 
 `Integration/FollowMmd` defaults to true and `MmdActions` to `wavefile`. An optional playback API supplies MMD state; without MMD, manual gathering and native triggers still work.
 
@@ -100,7 +100,7 @@ Opening another UI releases current NPC control; manual requests created in sett
 
 ### Upgrade compatibility
 
-When upgrading from Seleka2-prefixed versions, run the installer to migrate settings and back up/move legacy DLLs. For manual upgrades, move the old DLLs out first to prevent both spectator plugins loading together.
+When upgrading from a Seleka2-prefixed version, back up your settings, migrate the files you want to keep to the corresponding SFM locations, and move the old DLLs out of the plugin directory before starting the game.
 
 ### Troubleshooting
 

@@ -21,9 +21,9 @@ Install **More Actions + MMD** for MMD playback. Add NPC Spectators if you want 
 
 ## Installation
 
-Install the **IL2CPP version of BepInEx 6** first. Download the latest package from [Releases](https://github.com/LuMianJun/SecretFlasherManaka-MoreActions/releases), exit the game, extract the package, and merge its `BepInEx` folder into the game directory.
+Install BepInEx 6 IL2CPP and exit the game. Extract the archive into the folder containing `SecretFlasherManaka.exe` and merge the `BepInEx` folders.
 
-Exit the game before updating, and update More Actions and MMD together. If upgrading from a version with the Seleka2 prefix, use the included `install-mods.ps1` to migrate actions and settings. The installer backs up and moves the legacy DLLs it handles out of the plugin loading directory. Use the SFM plugin folders after migration.
+Exit the game before updating, and update More Actions and MMD together. When upgrading from a Seleka2-prefixed version, back up your actions and settings, migrate them to the matching SFM directories, and move the old DLLs outside the plugin loading directory.
 
 Keep `BepInEx/plugins/SFMMoreActions/body-bones.json` alongside the DLLs. More Actions and MMD share this bone preset. The plugin validates and caches it at startup; a missing or invalid file produces a log error with its path and the reason.
 
