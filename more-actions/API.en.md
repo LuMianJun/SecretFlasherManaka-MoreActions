@@ -43,6 +43,7 @@ If your mod supplies a dedicated IKU animation, set `hasIku: true` and retain `r
 
 - `ActionRegistry.Register(definition, packDirectory, providerId)` registers a definition with its assets. Use `RegisterRuntime(definition, source, packDirectory, providerId)` when your mod provides a sampler. The source implements `IActionSource`, reports a valid duration, and creates a separate `IActionPose` for each player or preview target.
 - Give each action a unique ID. Use `ActionRegistry.Get(id)` and `GetAll()` to look up registered actions. Call `UnregisterProvider(providerId)` when unloading a provider to remove its actions.
+- Set `ActionDefinition.RequiresSitting = true` for an action available when the player is idle in a native chair. Choose `BodyMask` independently. The default is `FullBody`. Select `UpperBody` to keep the native seated hips and legs.
 - `ActionPlaybackApi.Request(id)` requests playback of a registered action. `Stop()` stops playback managed by More Actions. Callers release their own sessions acquired through `TryBeginAction`.
 
 ## Observe playback
@@ -65,7 +66,7 @@ If your mod supplies a dedicated IKU animation, set `hasIku: true` and retain `r
 | `ProviderId` | Required | The caller's BepInEx plugin GUID. It identifies the DLL and resource directory. |
 | `RequiresHands` | `true` | Reject the action while the player is handcuffed. |
 | `RequiresStanding` | `true` | Reject the action while the player is crouching or sitting. |
-| `ProviderOwnsMovement` | `false` | Set to `true` to acquire a session with a direction key held. The caller handles movement. |
+| `ProviderOwnsMovement` | `false` | Set to `true` to start a session while a direction key is held. The caller owns player movement. |
 | `StaminaDepletion` | `EndSession` | End the session when stamina reaches zero. With `KeepSession`, the caller decides how its action continues. |
 | `Interrupted` | Required | Runs on the game thread when More Actions interrupts the session. Restore the pose, input, and props the caller owns here. |
 
@@ -78,7 +79,9 @@ If your mod supplies a dedicated IKU animation, set `hasIku: true` and retain `r
 | `IsActive` | `null` | Return `true` when this group should contribute. Omit it to contribute whenever the session is eligible. More Actions calls it at most once per eligible frame on the game thread. |
 | `HasIku` | `false` | The caller has a dedicated IKU clip ready. At most one profile per session can enable it. |
 
-Use `IsActive` to decide when effects apply and JSON to define their values. Channels cover stamina, arousal, tension, bladder refill, suspicion, discomfort, urination permission, and pose-mission eligibility. Attribute fields can be at the root or under `stats`, with root fields taking precedence. `nativeKind` supplies a native preset, and the first profile supplies `followFaceCamera`. See the [configuration table](README.en.md#native-attributes-and-missions) for units and defaults.
+`IsActive` determines when a profile contributes. `Channels` assigns stamina, arousal, tension, bladder refill, suspicion, discomfort, urination permission, and pose missions. External sessions consume `stats` (or the existing root-level attribute fields), `nativeKind`, and `poseMission`. If both forms are present, the root value wins. Different values produce an `ACTION_STAT_OVERRIDE` warning. The first profile supplies `followFaceCamera`. See the [attribute settings](README.en.md#native-attributes-and-missions) for units and defaults.
+
+Pass start requirements through `TryBeginAction`. The caller loads animations, applies IK, and reads its own settings. The shared `action.json` can also contain caller-specific fields.
 
 For example, the bicycle's pedaling profile uses `Bicycle`, `Stamina`, and a pedaling check. The file configures a cost of `0.05` per second when the rider is exposed and actually pedaling forward or backward. The saddle-use profile uses `BicycleSeatUse` with the `SitDildo` preset. Both profiles can contribute during the same ride.
 

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Text.Json;
 using BepInEx.Unity.IL2CPP;
 using UnityEngine;
 
@@ -115,9 +117,27 @@ public static class ExternalActionApi
         name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && !name.Contains('/') &&
         !name.Contains('\\') && !name.Contains(':');
 
-    internal static ActionDefinition ReadConfiguration(string path)
+    internal static ActionDefinition ReadConfiguration(string path, bool includeCamera = true)
     {
-        try { return ActionConfiguration.Parse(File.ReadAllText(path)); }
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new ArgumentException("External action configuration must be an object");
+            var fields = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+            foreach (var field in document.RootElement.EnumerateObject())
+            {
+                bool consumed = field.Name.ToLowerInvariant() switch
+                {
+                    "nativekind" or "stats" or "posemission" => true,
+                    "followfacecamera" => includeCamera,
+                    _ => ActionStatsSchema.IsFlatField(field.Name)
+                };
+                if (consumed && !fields.TryAdd(field.Name, field.Value))
+                    throw new ArgumentException("Duplicate external action field: " + field.Name);
+            }
+            return ActionConfiguration.Parse(JsonSerializer.Serialize(fields));
+        }
         catch (FileNotFoundException) { return new ActionDefinition(); }
         catch (DirectoryNotFoundException) { return new ActionDefinition(); }
     }

@@ -43,6 +43,7 @@ if (session == null) return;
 
 - `ActionRegistry.Register(definition, packDirectory, providerId)` 注册带资源的动作。`RegisterRuntime(definition, source, packDirectory, providerId)` 用于自带采样器的模组。运行时来源需实现 `IActionSource`，提供有效时长，并为目标角色或预览创建各自的 `IActionPose`。
 - 为注册动作选用唯一 ID。`ActionRegistry.Get(id)` 和 `GetAll()` 用于查找动作。`UnregisterProvider(providerId)` 移除指定来源的动作，适合在卸载提供方时调用。
+- 把 `ActionDefinition.RequiresSitting` 设为 `true`，可注册仅在原版椅子上坐定后播放的动作。`BodyMask` 独立指定骨骼范围，默认 `FullBody`，需要保留原版坐姿下半身时选 `UpperBody`。
 - `ActionPlaybackApi.Request(id)` 请求播放已注册的动作。`Stop()` 停止由更多动作管理的播放。其他模组用 `TryBeginAction` 获得的会话由其调用方释放。
 
 ## 读取播放进度
@@ -65,7 +66,7 @@ if (session == null) return;
 | `ProviderId` | 必填 | 调用方的 BepInEx 插件 GUID。用它定位调用方 DLL 和资源目录。 |
 | `RequiresHands` | `true` | 戴手铐时拒绝动作。 |
 | `RequiresStanding` | `true` | 蹲着或坐着时拒绝动作。 |
-| `ProviderOwnsMovement` | `false` | 设为 `true` 后，按住方向键也能申请会话。移动由调用方处理。 |
+| `ProviderOwnsMovement` | `false` | 设为 `true` 后，按住方向键也能申请会话。玩家移动由调用方负责。 |
 | `StaminaDepletion` | `EndSession` | 体力耗尽时结束会话。设为 `KeepSession` 可保留会话，由调用方决定如何继续。 |
 | `Interrupted` | 必填 | MoreActions 中断会话时，在游戏主线程回调。调用方在这里恢复自己接管的姿势、输入和道具。 |
 
@@ -78,7 +79,9 @@ if (session == null) return;
 | `IsActive` | `null` | 返回 `true` 时这组参与结算。省略时随有效会话生效。MoreActions 符合结算条件时，在主线程每帧最多调用一次。 |
 | `HasIku` | `false` | 调用方已有专用 IKU 片段。每个会话最多一组启用。 |
 
-代码用 `IsActive` 判断什么时候算，JSON 决定怎么算。`Channels` 可分配体力、快感、紧张度、膀胱补充、可疑度、不适、排尿许可和姿势任务。数值可以写在 JSON 根级或 `stats` 里，根级同名字段优先。`nativeKind` 提供原版预设，第一组的 `followFaceCamera` 决定面部镜头跟随。[字段单位和默认值](README.zh-CN.md#原版属性与任务)见配置指南。
+`IsActive` 决定本组何时参与结算，`Channels` 分配体力、快感、紧张度、膀胱补充、可疑度、不适、排尿许可和姿势任务。外部会话消费 `stats` 内的属性（兼容根级简写）、`nativeKind` 和 `poseMission`。同一属性的根级值优先，两处取值不同时记录 `ACTION_STAT_OVERRIDE`。首组的 `followFaceCamera` 控制面部小窗。详见[字段单位和默认值](README.zh-CN.md#原版属性与任务)。
+
+外部会话的起播条件由传给 `TryBeginAction` 的参数决定，调用方负责加载动画、做 IK 和处理自有配置。共享的 `action.json` 可以保留调用方自己的字段。
 
 例如，自行车的踩踏组使用 `Bicycle`、`Stamina` 和踩踏条件，露出且确实在踩踏或倒踩时，按文件配置每秒扣 `0.05` 体力。座椅使用组使用 `BicycleSeatUse` 和 `SitDildo` 预设，两组可以在同一次骑行里同时生效。
 

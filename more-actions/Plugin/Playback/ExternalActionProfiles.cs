@@ -59,7 +59,7 @@ internal sealed class ExternalActionProfiles
             }
             try
             {
-                var definition = ExternalActionApi.ReadConfiguration(path);
+                var definition = ExternalActionApi.ReadConfiguration(path, includeCamera: i == 0);
                 if (i == 0) faceCamera = definition.FollowFaceCamera;
                 entries[i] = new Entry(profile.Channels, NativeActionStats.Resolve(definition),
                     definition.PoseMission, profile.IsActive);
