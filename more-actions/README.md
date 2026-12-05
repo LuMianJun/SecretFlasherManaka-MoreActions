@@ -1,25 +1,11 @@
 # 更多动作
 
-简体中文 | [English](README.en.md)
+[配置指南](README.zh-CN.md) · [English guide](README.en.md) · [外部 API](API.zh-CN.md)
 
-支持 Unity 动画包导入、转盘播放、原动作替换、WAV／MP3 配套音乐及逐动作属性配置。
+1. 安装 BepInEx 6 IL2CPP。退出游戏，把压缩包内的 `BepInEx` 合并到 `SecretFlasherManaka.exe` 所在目录。
+2. 进入场景并站定，按住数字键 **1–8** 打开转盘。用 **Z / X** 翻页，指向 **CatPose** 或 **V-sign**，松开数字键播放。再次选择或移动可停止。
+3. 要试随包的 **Stock seated poses**，和原版椅子交互，坐稳后按住 **1** 打开通用轮盘。新增动作排在原版坐姿操作后面。
 
-在游戏设置的管理页选择替换来源，可按资源包批量应用，也可逐个原动作选择。
+自行添加 Unity 动画包时，放到 `BepInEx/plugins/SFMMoreActions/Actions/` 并重启。替换原版片段时，在 **设置 → 更多动作 → 管理动作替换** 选择来源，开启替换总开关。
 
-## 快速开始
-
-1. 先安装 BepInEx 6 IL2CPP。退出游戏，将压缩包内的 `BepInEx` 文件夹合并到游戏根目录（`SecretFlasherManaka.exe` 所在目录）。将 Unity 动画包放入 `BepInEx/plugins/SFMMoreActions/Actions/` 后重启游戏。
-2. 进入场景并站立不动，按住数字键 **1–8** 打开转盘，用 **Z / X** 切页，鼠标指向新增动作后松开数字键播放。移动或再次选择同一动作可停止。
-3. 替换原版动作时，打开 **设置 → 更多动作 → 管理动作替换**，选择来源、开启总开关，关闭菜单并恢复站立待机后生效。与原版同名的片段出现在此管理页。
-4. 音乐、表情和镜头在 **设置 → 更多动作** 中调整。
-
-坐姿动作在原版椅子上坐定后，从通用轮盘选择。见[坐姿动作](README.zh-CN.md#坐姿动作)。
-
-具体导入示例、转盘快捷操作和替换管理见[完整快速开始](README.zh-CN.md#快速开始)。以上为默认键位。
-
-## 高级使用
-
-- [高级使用](README.zh-CN.md#高级使用)：JSON 字段、默认值和完整配置示例。
-- [外部 API 指南](API.zh-CN.md)供其他模组注册动作、订阅播放事件或申请外部动作会话。
-- 音效、脚步及围观事件：[动作事件说明](../shared/动作事件说明.zh-CN.md)。
-- 开源参考与许可：[THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES.md)。
+[动作与替换设置](README.zh-CN.md#快速开始) · [动作事件](../shared/动作事件说明.zh-CN.md)

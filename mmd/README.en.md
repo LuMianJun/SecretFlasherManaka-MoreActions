@@ -12,6 +12,8 @@ Install BepInEx 6 IL2CPP and exit the game. Extract the archive into the folder 
 
 ### Add a motion
 
+The included `Toca Toca` motion is ready to play from the radial menu. Use the steps below to add your own motions.
+
 1. Open `BepInEx/plugins/SFMVmdProbe/Motions`.
 2. Create a folder. Its name becomes the action's in-game display name.
 3. Put the motion files inside and use the filenames below.
@@ -373,7 +375,7 @@ For example, trigger spectators only for this action:
 }
 ```
 
-Requires NPC Spectators with its global switch enabled. Stopping the action releases this request automatically. Full event parameters and sound/footstep examples are in the accompanying [动作事件说明.zh-CN.md — Chinese](../shared/动作事件说明.zh-CN.md).
+Requires NPC Spectators with its global switch enabled. Stopping the action releases this request automatically. Full event parameters and sound/footstep examples are in the shared [action events guide — Chinese](../shared/动作事件说明.zh-CN.md).
 
 ### Reference poses
 
@@ -460,7 +462,7 @@ Numbers must be finite and nonnegative; dokidokiAdd is limited to 0–1. Attribu
 
 Full arousal is 1 (100%). ecstasyPerSecond=0.1 gives a base gain of 10% per second, affected by native action-speed, heart-rate, and enhancement multipliers. dokidokiAdd is a tension contribution, not a per-second increase.
 
-When native climax conditions are reached, MMD stops and the game handles its climax animation and completion. Dedicated climax clips for standalone actions are not integrated. Urination requires liquid in the bladder and follows native urination restrictions and liquid-visibility settings. Once started, it ends on native timing. Stamina exhaustion also stops playback.
+When native climax conditions are reached, MMD stops and the game handles its climax animation and completion. Urination requires liquid in the bladder and follows native urination restrictions and liquid-visibility settings. Once started, it ends on native timing. Stamina exhaustion also stops playback.
 
 Contributions start with actual playback, pause with it, and end on stop, switching, or loading a save. Loading waits and previews retain native calculations. Already queued bladder replenishment continues through native absorption. Each start logs one ACTION_STATS entry with resolved values.
 

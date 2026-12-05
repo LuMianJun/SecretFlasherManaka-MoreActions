@@ -225,10 +225,15 @@ internal static class InstalledCameraContract
             }
             else if (File.Exists(Path.Combine(pack, "action.json"))) throw new Exception("Shake must use manifest-free defaults");
         }
-        if (!File.Exists(Path.Combine(root, "README.zh-CN.md"))) throw new Exception("Player guide missing");
-        foreach (var guideRoot in new[] { Path.GetDirectoryName(baseDll)!, root })
-            foreach (string guide in new[] { "动作事件说明.zh-CN.md", "原版音效名称.txt" })
-                if (!File.Exists(Path.Combine(guideRoot, guide))) throw new Exception("Event player guide missing: " + guide);
+        foreach (var guideRoot in new[] { Path.GetDirectoryName(baseDll)!, root, Path.GetDirectoryName(npcDll)! })
+        {
+            if (!File.Exists(Path.Combine(guideRoot, "README.md"))) throw new Exception("Quick start missing: " + guideRoot);
+            foreach (string guide in new[] { "Guide.zh-CN.md", "Guide.en.md" })
+                if (!File.Exists(Path.Combine(guideRoot, "Docs", guide))) throw new Exception("Player guide missing: " + guide);
+        }
+        var sharedDocs = Path.Combine(Path.GetDirectoryName(baseDll)!, "Docs");
+        foreach (string guide in new[] { "动作事件说明.zh-CN.md", "原版音效名称.txt", "THIRD_PARTY_NOTICES.md" })
+            if (!File.Exists(Path.Combine(sharedDocs, guide))) throw new Exception("Shared player guide missing: " + guide);
         var definition = b.TypeDefinitions.Select(b.GetTypeDefinition).Single(t => b.GetString(t.Name) == "ActionDefinition");
         if (definition.GetProperties().Any(h => b.GetString(b.GetPropertyDefinition(h).Name) == "SchemaVersion")) throw new Exception("Obsolete schema version remains");
         Console.WriteLine("PASS installed native settings/Harmony targets, three settings hooks, no custom hotkey/IMGUI/Tab preview dependencies, shared time API and standalone NPC interface");

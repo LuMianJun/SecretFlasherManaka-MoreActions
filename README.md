@@ -21,80 +21,14 @@
 
 ## 安装
 
-先安装 BepInEx 6 IL2CPP。退出游戏，将压缩包内的 `BepInEx` 文件夹合并到游戏根目录（`SecretFlasherManaka.exe` 所在目录）。
+安装 BepInEx 6 IL2CPP 后退出游戏，把压缩包中的 `BepInEx` 合并到 `SecretFlasherManaka.exe` 所在目录。更新时配套替换更多动作与 MMD，保留自己的动作、配乐和配置。Seleka2 前缀版本的迁移说明见各插件指南。
 
-更新前退出游戏，更多动作与 MMD 配套替换。从 Seleka2 前缀的旧版升级时，先备份动作和配置，迁移到对应的 SFM 目录，再把旧 DLL 移出插件加载目录。
+## 使用说明
 
-`BepInEx/plugins/SFMMoreActions/body-bones.json` 是更多动作与 MMD 共用的骨骼清单，请与 DLL 一起保留。插件启动时校验并缓存清单；文件缺失或损坏时，日志会报告路径与原因。
-
-## 导入 MMD 动作
-
-在 `BepInEx/plugins/SFMVmdProbe/Motions/` 下，每个动作单独建一个文件夹：
-
-```text
-Motions/
-└─ 我的舞蹈/
-   ├─ motion.vmd
-   ├─ face.vmd
-   ├─ lip.vmd
-   ├─ camera.vmd
-   ├─ BGM.wav
-   └─ lyrics.lrc
-```
-
-- `motion.vmd`：角色动作，必需。
-- `face.vmd`：独立表情，可选。
-- `lip.vmd`：独立口型，可选。
-- `camera.vmd`：配套镜头，可选。
-- `BGM.wav` 或 `BGM.mp3`：配套音乐，可选。
-- 可选的 `lyrics.lrc` 使用 UTF-8，配乐播放时自动显示在画面底部。
-
-每个动作使用不同的文件夹名，放好资源后重启游戏。
-
-表情按“主动作 → 表情 → 口型”处理，后层只覆盖包含的同名通道；口型文件只应用支持的嘴部通道。文件使用其他名字时，在 `action.json` 顶层填写 `faceVmdFile`、`lipVmdFile`、`cameraVmdFile` 或 `lyricsFile`；空字符串禁用对应附加文件。旧 `camera.vmdFile` 继续支持，详见 [MMD 文件配置](mmd/README.zh-CN.md#高级使用)。
-
-## 导入 Unity 动画包
-
-将包含动画片段的 Unity AssetBundle 放入 `BepInEx/plugins/SFMMoreActions/Actions/`，不同资源包可各建一个子文件夹：
-
-```text
-Actions/
-├─ 我的动作包/
-│  ├─ catpose
-│  └─ v-sign
-└─ 另一个动作包/
-   └─ pose.bundle
-```
-
-插件读取包内的 AnimationClip（.anim）资源，也兼容 AnimReplacer 提供的动画资源包；不读取资源包附带的控制器模板。普通 `.anim` 或 FBX 文件需先打成动画包，再按上述目录导入。
-
-- CatPose、V-sign 等新增动作从转盘播放，自动导入时默认循环。
-- 与原版片段同名的动作作为替换资源，只出现在替换管理页。
-- 放好资源后重启游戏；导入的兼容条件见更多动作说明。
-
-## 播放与设置
-
-1. 进入场景，让角色站立并停止移动。
-2. 按住数字键 **1–8** 中任意一个打开原版转盘，保持按住，用 **Z / X** 切到自定义动作页。
-3. 移动鼠标指向动作，松开数字键播放，也可以按鼠标左键确认。之后短按对应数字键可再次执行已选动作。
-
-以上为默认键位。资源在后台准备，动作尚未出现时稍后重新打开转盘；选中仍在加载的动作后会等待资源就绪。
-
-移动、再次选择同一动作或切换原版操作可以停止播放，手铐、蹲下等状态仍按原版限制。打开菜单时保留当前动作；游戏暂停时，动作与音乐同步暂停。
-
-动作音乐、表情叠加和镜头选项位于 **设置 → 更多动作**。要替换原版动作，进入 **管理动作替换** 选择来源并开启总开关；选择会在角色恢复站立待机后应用。
-
-NPC 围观在 **设置 → 游戏系统** 中开启并选择触发方式。NPC 使用原版导航走近，墙壁、楼层、路线和 NPC 状态会影响能否到场。
-
-## 可选 JSON 与详细说明
-
-直接放入资源即可使用默认配置。要改显示名称、播放行为、属性或任务资格，在 Unity 动画包旁添加同名 `.action.json`，或在 MMD 动作文件夹添加 `action.json`，按需填写字段。修改后重启游戏。
-
-各 Mod 的功能、参数含义、默认值和完整示例见：
-
-- [MMD 说明](mmd/README.zh-CN.md)：VMD、音乐、配套镜头、参考姿势、表情及属性配置。
-- [NPC 围观说明](npc-spectators/README.md)：触发方式、配置默认值、围观范围与解散条件。
-- [动作事件说明](shared/动作事件说明.zh-CN.md)：音效、脚步及围观事件。
+- [更多动作](more-actions/README.md)：试播随包动作、使用坐姿轮盘、导入 Unity 动画包。
+- [MMD](mmd/README.md)：试播 `Toca Toca`、导入 VMD 和配套资源。
+- [NPC 围观](npc-spectators/README.md)：手动召集及按动作触发。
+- [外部 API](more-actions/API.zh-CN.md) · [动作事件](shared/动作事件说明.zh-CN.md)
 
 ## 已知问题与反馈
 

@@ -30,6 +30,8 @@ Restart after adding resources. Select new actions from the radial menu. Select 
 
 ### Play from the radial menu
 
+Start with the included `CatPose` or `V-sign` action. To try the seated pack, sit in a native chair and open the common radial menu.
+
 1. Enter a scene, stand up, and stop moving.
 2. Hold any number key from **1–8** to open its native radial menu.
 3. Keep holding the key and use **Z / X** to switch pages until you find the imported action.
@@ -389,7 +391,7 @@ Expressions come from the animation tracks. Overlay preserves customized face sh
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
-| `useClipEvents` | true | Reads embedded clip events for radial-menu playback, adapting OnPlaySe, FootL, and FootR. Unsupported embedded events reject playback. false disables embedded events while JSON events still run. |
+| `useClipEvents` | true | Plays embedded OnPlaySe, FootL, and FootR events in non-seated Unity actions. Unsupported embedded events reject playback. Set to false to use JSON events only. Seated actions also use JSON events only. |
 | `events` | [] | Timed events relative to the character motion's start, independent of music delay. |
 | `onStart` | [] | Runs once when playback actually starts, not while waiting for resources. |
 | `onFinish` | [] | Runs once after both motion and music finish normally. A looping action does not finish naturally. |
@@ -491,7 +493,7 @@ With no fields or nativeKind preset, additional numeric contributions default to
 
 Numbers must be finite and nonnegative; dokidokiAdd is limited to 0–1. Attributes can be at the root or inside stats. Numeric strings, null values, and unknown or duplicate fields inside stats fail validation.
 
-When native climax conditions are reached, the custom action stops and the game takes over its climax animation, completion, statistics, and mission counting. Dedicated climax clips for standalone actions are not integrated. Urination respects the game's urination restrictions and liquid-visibility settings. Once started, it continues on native timing after playback stops and changes bladder values normally.
+When native climax conditions are reached, the game handles completion, statistics, and mission counting. Supported standing or regular crouching Unity actions can play a dedicated clip through `variants.ikuClipAsset`, then resume from the paused position. Seated actions stop and return control to the game. Urination respects the game's urination restrictions and liquid-visibility settings. Once started, it continues on native timing after playback stops and changes bladder values normally.
 
 Attribute contributions begin with actual playback, pause with it, and end on stop, switching, or loading a save. Loading waits and previews retain native calculations. One ACTION_STATS entry at each start records resolved values and urination/pose-mission flags.
 
@@ -513,7 +515,7 @@ V-sign permits urination when the bladder contains liquid and counts toward pose
 }
 ```
 
-Save these as catpose.action.json and v-sign.action.json beside their respective bundles. Configurations apply in the bundle's directory; supply your own action assets.
+The included CatPose and V-sign bundles already have `catpose.action.json` and `v-sign.action.json`. Merge edits into the existing files to keep other settings such as CatPose’s IKU clip.
 
 ### Settings by playback mode
 

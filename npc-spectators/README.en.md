@@ -1,6 +1,6 @@
 # SFM NPC Spectators 1.0.1
 
-[简体中文](README.md) | English
+[简体中文](README.zh-CN.md) | English
 
 An independently installable NPC spectator plugin for **BepInEx 6 IL2CPP**. Its DLL is `SFM.NpcSpectators.dll`.
 
@@ -35,7 +35,7 @@ Install BepInEx 6 IL2CPP and exit the game. Extract the archive into the folder 
 ### Gather automatically during actions
 
 - **Native actions:** turn on **Native actions** on the same page, close settings, and perform the native Butt Wiggle action.
-- **MMD motions:** install More Actions and MMD, enable **MMD actions** and **All MMD actions**, close settings, and play an MMD motion from the radial menu. With **All MMD actions** off, only listed motions trigger gathering; the default is WAVEFILE.
+- **MMD motions:** install More Actions and MMD, enable **MMD actions** and **All MMD actions**, close settings, and play an MMD motion from the radial menu. Use these switches to try the included `Toca Toca` motion. With **All MMD actions** off, add `Toca Toca` to `MmdActions` to allow it.
 
 ### Dismiss and gather elsewhere
 

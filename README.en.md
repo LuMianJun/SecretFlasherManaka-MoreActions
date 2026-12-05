@@ -21,80 +21,14 @@ Install **More Actions + MMD** for MMD playback. Add NPC Spectators if you want 
 
 ## Installation
 
-Install BepInEx 6 IL2CPP and exit the game. Extract the archive into the folder containing `SecretFlasherManaka.exe` and merge the `BepInEx` folders.
+Install BepInEx 6 IL2CPP and exit the game. Merge the archive's `BepInEx` folder into the folder containing `SecretFlasherManaka.exe`. Update More Actions and MMD together, keeping your existing motions, music, and settings. See each plugin's guide for migration from Seleka2-prefixed versions.
 
-Exit the game before updating, and update More Actions and MMD together. When upgrading from a Seleka2-prefixed version, back up your actions and settings, migrate them to the matching SFM directories, and move the old DLLs outside the plugin loading directory.
+## Guides
 
-Keep `BepInEx/plugins/SFMMoreActions/body-bones.json` alongside the DLLs. More Actions and MMD share this bone preset. The plugin validates and caches it at startup; a missing or invalid file produces a log error with its path and the reason.
-
-## Import MMD motions
-
-Create a separate folder for each motion under `BepInEx/plugins/SFMVmdProbe/Motions/`:
-
-```text
-Motions/
-└─ MyDance/
-   ├─ motion.vmd
-   ├─ face.vmd
-   ├─ lip.vmd
-   ├─ camera.vmd
-   ├─ BGM.wav
-   └─ lyrics.lrc
-```
-
-- `motion.vmd`: character motion, required.
-- `face.vmd`: separate expressions, optional.
-- `lip.vmd`: separate lip motion, optional.
-- `camera.vmd`: supplied camera track, optional.
-- `BGM.wav` or `BGM.mp3`: accompanying music, optional.
-- An optional UTF-8 `lyrics.lrc` displays timed lyrics at the bottom of the screen during music playback.
-
-Use a different folder name for each motion. Restart the game after adding files.
-
-Expression layers apply in order: main motion → expressions → lips. Each later layer overrides only matching channels; the lip file only applies supported mouth channels. For custom filenames, use top-level `faceVmdFile`, `lipVmdFile`, `cameraVmdFile`, or `lyricsFile` in `action.json`. An empty string disables that companion. Legacy `camera.vmdFile` remains supported; see the [MMD configuration guide](mmd/README.en.md#advanced-use).
-
-## Import Unity animation bundles
-
-Place Unity AssetBundles containing animation clips under `BepInEx/plugins/SFMMoreActions/Actions/`. You can organize packs in separate subfolders:
-
-```text
-Actions/
-├─ MyPack/
-│  ├─ catpose
-│  └─ v-sign
-└─ OtherPack/
-   └─ pose.bundle
-```
-
-The plugin reads AnimationClip (.anim) assets inside bundles, including animation bundles supplied for AnimReplacer. Bundled controller templates are not read. Ordinary `.anim` or FBX files must first be built into animation bundles.
-
-- New actions such as CatPose and V-sign are played from the radial menu. Automatically imported actions loop by default.
-- Clips whose names match native clips are replacement resources and appear only in the replacement manager.
-- Restart after adding files. See the More Actions manual for import compatibility requirements.
-
-## Playback and settings
-
-1. Enter a scene, stand up, and stop moving.
-2. Hold any number key from **1–8** to open the native radial menu. Keep holding it and use **Z / X** to reach the custom action pages.
-3. Point the mouse toward an action and release the number key to play it, or confirm with the left mouse button. A short press of that number key later executes its saved selection.
-
-These are the default bindings. Resources prepare in the background. If an action has not appeared yet, reopen the menu later. Selecting an action that is still loading queues it until its resources are ready.
-
-Move, select the same action again, or switch to a native operation to stop playback. Native restrictions such as handcuffs and crouching still apply. Opening a menu preserves the action; when the game pauses, the action and music pause together.
-
-Music, expression overlay, and camera options are under **Settings → More Actions**. For native animation replacements, open **Manage animation replacements**, select sources, and enable replacements. Changes apply when the character returns to standing idle.
-
-NPC spectator options are under **Settings → Game System**. Enable spectators and choose a trigger. NPCs approach using native navigation; walls, floors, routes, and NPC states affect whether they can reach a position.
-
-## Optional JSON and detailed manuals
-
-Import resources directly to use the defaults. To customize names, playback, attributes, or mission eligibility, add a matching `.action.json` beside a Unity bundle, or an `action.json` inside an MMD motion folder. Specify only the fields you need, then restart the game.
-
-For features, field meanings, defaults, and complete examples, see:
-
-- [MMD manual](mmd/README.en.md): VMD, music, supplied cameras, reference poses, expressions, and attributes.
-- [NPC Spectators manual](npc-spectators/README.en.md): triggers, configuration defaults, gathering rules, and dismissal.
-- [Action events reference — Chinese](shared/动作事件说明.zh-CN.md): sound effects, footsteps, and spectator events.
+- [More Actions](more-actions/README.en.md) for included actions, seated playback, Unity bundle import, and replacements.
+- [MMD](mmd/README.en.md) for playing `Toca Toca` and importing VMD motion packs.
+- [NPC Spectators](npc-spectators/README.en.md) for manual gathering and action triggers.
+- [External API](more-actions/API.en.md) · [Action events, Chinese](shared/动作事件说明.zh-CN.md)
 
 ## Known issues and reporting
 

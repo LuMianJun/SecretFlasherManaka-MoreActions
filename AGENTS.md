@@ -17,4 +17,4 @@
 
 ## 玩家分发包
 
-ZIP 顶层只放 `BepInEx/`，在 `BepInEx/plugins/` 下保留 `SFMMoreActions/`、`SFMVmdProbe/`、`SFMNpcSpectators/` 三个目录。随包的中英文 README 要写明解压位置和插件依赖，安装说明及本项目的说明链接应能在这三个目录内离线使用。源码、仓库首页和开发用安装脚本留在分发包外。
+ZIP 顶层只放 `BepInEx/`，在 `BepInEx/plugins/` 下保留 `SFMMoreActions/`、`SFMVmdProbe/`、`SFMNpcSpectators/` 三个目录。每个插件在目录根部提供 `README.md` 作为快速开始，详细说明分别使用各插件的 `Docs/Guide.zh-CN.md` 和 `Docs/Guide.en.md`。共用事件、音效名称及依赖许可放在 `SFMMoreActions/Docs/`，MMD 指南使用相对链接。安装说明及本项目的说明链接应能在这三个目录内离线使用。源码、仓库首页和开发用安装脚本留在分发包外。

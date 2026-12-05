@@ -7,17 +7,16 @@ if (-not (Test-Path -LiteralPath (Join-Path $gameRoot 'BepInEx/core/BepInEx.Unit
 $manifest = @(Get-Content -LiteralPath (Join-Path $packageRoot 'files.sha256.json') -Raw -Encoding UTF8 | ConvertFrom-Json | ForEach-Object { $_ })
 $required = @('BepInEx/plugins/SFMMoreActions/SFM.MoreActions.dll','BepInEx/plugins/SFMVmdProbe/SFM.VmdProbe.dll','BepInEx/plugins/SFMNpcSpectators/SFM.NpcSpectators.dll')
 $required += 'BepInEx/plugins/SFMMoreActions/body-bones.json'
-$allowed = $required + @('BepInEx/plugins/SFMVmdProbe/README.zh-CN.md')
-$allowed += 'BepInEx/plugins/SFMVmdProbe/THIRD_PARTY_NOTICES.md'
-$allowed += 'BepInEx/plugins/SFMMoreActions/THIRD_PARTY_NOTICES.md'
-foreach ($folder in @('SFMMoreActions','SFMVmdProbe')) {
-    foreach ($name in @('动作事件说明.zh-CN.md','原版音效名称.txt')) { $allowed += "BepInEx/plugins/$folder/$name" }
+$allowed = $required.Clone()
+foreach ($plugin in @('SFMMoreActions','SFMVmdProbe','SFMNpcSpectators')) {
+    foreach ($name in @('README.md','Docs/Guide.zh-CN.md','Docs/Guide.en.md')) {
+        $allowed += "BepInEx/plugins/$plugin/$name"
+    }
 }
-$allowed += @('BepInEx/plugins/SFMMoreActions/README.zh-CN.md','BepInEx/plugins/SFMNpcSpectators/README.zh-CN.md')
-$allowed += @('BepInEx/plugins/SFMMoreActions/README.en.md','BepInEx/plugins/SFMVmdProbe/README.en.md','BepInEx/plugins/SFMNpcSpectators/README.en.md')
-$allowed += @('BepInEx/plugins/SFMMoreActions/API.zh-CN.md','BepInEx/plugins/SFMMoreActions/API.en.md')
-$allowed += 'BepInEx/plugins/SFMMoreActions/PLAYBACK-FLOW.zh-CN.md'
-$allowed += @('BepInEx/plugins/SFMMoreActions/EXPRESSIONS.zh-CN.md','BepInEx/plugins/SFMMoreActions/EXPRESSIONS.en.md')
+foreach ($name in @('THIRD_PARTY_NOTICES.md','动作事件说明.zh-CN.md','原版音效名称.txt',
+    'API.zh-CN.md','API.en.md','PLAYBACK-FLOW.zh-CN.md','EXPRESSIONS.zh-CN.md','EXPRESSIONS.en.md')) {
+    $allowed += "BepInEx/plugins/SFMMoreActions/Docs/$name"
+}
 if (@($manifest.file | Sort-Object -Unique).Count -ne $manifest.Count) { throw 'Duplicate package target.' }
 foreach ($name in $required) { if ($name -notin $manifest.file) { throw "Missing required file: $name" } }
 $backupRoot = Join-Path $gameRoot ('BepInEx/unified-vmd-backups/' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff'))

@@ -1,6 +1,6 @@
 # UnityVMDPlayer 功能对照
 
-本文对应 MMD 插件 1.5.3。标准身体解算源自 [hobosore/UnityVMDPlayer `2cee8abd56c68ad3e88bcf4086e33185aa5ca4e8`](https://github.com/hobosore/UnityVMDPlayer/tree/2cee8abd56c68ad3e88bcf4086e33185aa5ca4e8) 的 Player、Reader 和 QuaternionExtensions，固定来源与文件校验记录见 `Plugin/Upstream/upstream-source.json`。
+本文以 MMD 1.5.3 的对照记录为基线。标准身体解算源自 [hobosore/UnityVMDPlayer `2cee8abd56c68ad3e88bcf4086e33185aa5ca4e8`](https://github.com/hobosore/UnityVMDPlayer/tree/2cee8abd56c68ad3e88bcf4086e33185aa5ca4e8) 的 Player、Reader 和 QuaternionExtensions，固定来源与文件校验记录见 `Plugin/Upstream/upstream-source.json`。
 
 未注入游戏控制层的路径与固定上游进行同输入差分。实际游戏路径使用独立的中心、槽、腰及上下半身，补充足部朝向换算、显式零位移关键帧和跨帧 IK 开关。隐藏参考骨架、原生姿势租约、表情、音乐、镜头及走位由游戏适配层负责。
 
@@ -66,7 +66,7 @@
 - 颈长、肩宽和腿间距进入参考几何及形状签名，不构成所有原生体型参数或任意骨架改造的完整认证。
 - `UpstreamAvatar` 的描述姿势来自网格 bind，未直接读取原 Avatar 的 `humanDescription.skeleton`。两者在拇指上有已测差异；游戏适配沿用该来源，同骨架对照向双方提供相同描述姿势。
 - 没有 VMD 作者 PMX 的参考骨架、grant、刚体和蒙皮。同骨架下与上游一致，只验证求解移植；不同角色的接触位置仍可能不同，坐下穿地需另做实机验收。上游已有的目标残差继续保留。
-- 控制器只处理整体水平移动的场景碰撞。试验性接地可以在带匹配计划的构建中启用，覆盖已判定的支撑手脚；四肢与墙面仍可能相交。
+- 控制器处理整体水平移动的场景碰撞，四肢与墙面仍可能相交。接地补偿试验的记录见[历史验证](../../VALIDATION.md#v180-播放回归)。
 - `SuppressKneeOffset` 没有生产消费者；租约隔离原生修正的 Transform 写入，不改内部高度记账。此前捕获未证明这些数值是 Shake 异常原因。
 - 缩放验证覆盖均匀根尺度及原生倒数包装节点，不承诺任意非均匀缩放、剪切或外部骨架改造等价。
 
@@ -107,4 +107,4 @@ dotnet run --project mmd/PlaybackParityValidation -c Release -- extended "动作
 
 ## 求解边界
 
-标准求解以固定上游源码为行为基准。必要游戏适配负责相同参考几何、输入和控制权接入，是否保持输出由完整差分验证；附加轨道的预期变化逐项说明。后续若修改标准求解，应先明确改变的上游行为和差分结果，不能将通用算法重写统称为兼容适配。VMD 不包含源 PMX 的参考骨架、grant、刚体和蒙皮；MMD 刚体、材质／UV Morph 仍不在支持范围。试验性接地仅处理带计划的手脚支撑。
+标准求解以固定上游源码为行为基准。必要游戏适配负责相同参考几何、输入和控制权接入，是否保持输出由完整差分验证；附加轨道的预期变化逐项说明。后续若修改标准求解，应先明确改变的上游行为和差分结果，不能将通用算法重写统称为兼容适配。VMD 不包含源 PMX 的参考骨架、grant、刚体和蒙皮；MMD 刚体、材质／UV Morph 仍不在支持范围。

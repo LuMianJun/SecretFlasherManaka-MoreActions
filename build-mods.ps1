@@ -15,35 +15,49 @@ $files = @(
     @{source='mmd/Plugin/bin/Release/net6.0/SFM.VmdProbe.dll';target='BepInEx/plugins/SFMVmdProbe/SFM.VmdProbe.dll'},
     @{source='npc-spectators/Plugin/bin/Release/net6.0/SFM.NpcSpectators.dll';target='BepInEx/plugins/SFMNpcSpectators/SFM.NpcSpectators.dll'},
     @{source='shared/body-bones.json';target='BepInEx/plugins/SFMMoreActions/body-bones.json'},
-    @{source='THIRD_PARTY_NOTICES.md';target='BepInEx/plugins/SFMVmdProbe/THIRD_PARTY_NOTICES.md'},
-    @{source='THIRD_PARTY_NOTICES.md';target='BepInEx/plugins/SFMMoreActions/THIRD_PARTY_NOTICES.md'},
-    @{source='mmd/README.zh-CN.md';target='BepInEx/plugins/SFMVmdProbe/README.zh-CN.md'},
-    @{source='more-actions/README.zh-CN.md';target='BepInEx/plugins/SFMMoreActions/README.zh-CN.md'},
-    @{source='npc-spectators/README.md';target='BepInEx/plugins/SFMNpcSpectators/README.zh-CN.md'},
-    @{source='mmd/README.en.md';target='BepInEx/plugins/SFMVmdProbe/README.en.md'},
-    @{source='more-actions/README.en.md';target='BepInEx/plugins/SFMMoreActions/README.en.md'},
-    @{source='more-actions/EXPRESSIONS.zh-CN.md';target='BepInEx/plugins/SFMMoreActions/EXPRESSIONS.zh-CN.md'},
-    @{source='more-actions/EXPRESSIONS.en.md';target='BepInEx/plugins/SFMMoreActions/EXPRESSIONS.en.md'},
-    @{source='npc-spectators/README.en.md';target='BepInEx/plugins/SFMNpcSpectators/README.en.md'},
-    @{source='more-actions/API.zh-CN.md';target='BepInEx/plugins/SFMMoreActions/API.zh-CN.md'},
-    @{source='more-actions/API.en.md';target='BepInEx/plugins/SFMMoreActions/API.en.md'},
-    @{source='more-actions/PLAYBACK-FLOW.zh-CN.md';target='BepInEx/plugins/SFMMoreActions/PLAYBACK-FLOW.zh-CN.md'}
+    @{source='more-actions/README.md';target='BepInEx/plugins/SFMMoreActions/README.md'},
+    @{source='mmd/README.md';target='BepInEx/plugins/SFMVmdProbe/README.md'},
+    @{source='npc-spectators/README.md';target='BepInEx/plugins/SFMNpcSpectators/README.md'}
 )
-foreach ($folder in @('SFMMoreActions','SFMVmdProbe')) {
-    foreach ($name in @('动作事件说明.zh-CN.md','原版音效名称.txt')) {
-        $files += @{source="shared/$name";target="BepInEx/plugins/$folder/$name"}
+$docs = @{
+    'SFMMoreActions' = @('more-actions/README.zh-CN.md','more-actions/README.en.md',
+        'more-actions/EXPRESSIONS.zh-CN.md','more-actions/EXPRESSIONS.en.md',
+        'more-actions/API.zh-CN.md','more-actions/API.en.md','more-actions/PLAYBACK-FLOW.zh-CN.md',
+        'THIRD_PARTY_NOTICES.md','shared/动作事件说明.zh-CN.md','shared/原版音效名称.txt')
+    'SFMVmdProbe' = @('mmd/README.zh-CN.md','mmd/README.en.md')
+    'SFMNpcSpectators' = @('npc-spectators/README.zh-CN.md','npc-spectators/README.en.md')
+}
+foreach ($plugin in ($docs.Keys | Sort-Object)) {
+    foreach ($source in $docs[$plugin]) {
+        $name = [IO.Path]::GetFileName($source) -replace '^README\.', 'Guide.'
+        $files += @{source=$source;target="BepInEx/plugins/$plugin/Docs/$name"}
     }
 }
+$targets = @{}
 foreach ($file in $files) {
-    $target = Join-Path $destination $file.target
-    New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($target)) -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file.source) -Destination $target
-    if ($file.target.EndsWith('/README.zh-CN.md') -or $file.target.EndsWith('/README.en.md')) {
-        $content = [IO.File]::ReadAllText($target).Replace('../shared/','').Replace('../more-actions/','../SFMMoreActions/').Replace('(../mmd/README.zh-CN.md','(../SFMVmdProbe/README.zh-CN.md').Replace('(../mmd/README.en.md','(../SFMVmdProbe/README.en.md').Replace('(../THIRD_PARTY_NOTICES.md)','(THIRD_PARTY_NOTICES.md)')
-        if ($file.target -eq 'BepInEx/plugins/SFMNpcSpectators/README.en.md') {
-            $content = $content.Replace('(README.md)','(README.zh-CN.md)')
-        }
+    $source = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot $file.source))
+    $targets[$source] = Join-Path $destination $file.target
+}
+foreach ($file in $files) {
+    $source = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot $file.source))
+    $target = $targets[$source]
+    $targetFolder = [IO.Path]::GetDirectoryName($target)
+    New-Item -ItemType Directory -Path $targetFolder -Force | Out-Null
+    if ($source.EndsWith('.md')) {
+        $content = [regex]::Replace([IO.File]::ReadAllText($source), '\]\((?<path>[^#()\r\n]+)(?<anchor>#[^)]*)?\)', {
+            param($match)
+            $link = $match.Groups['path'].Value
+            if ([Uri]::IsWellFormedUriString($link, [UriKind]::Absolute)) { return $match.Value }
+            $linkSource = [IO.Path]::GetFullPath([Uri]::UnescapeDataString($link), [IO.Path]::GetDirectoryName($source))
+            $linkTarget = $targets[$linkSource]
+            if (-not $linkTarget) { throw "Missing packaged link target: $link in $source" }
+            $relative = [IO.Path]::GetRelativePath($targetFolder, $linkTarget).Replace('\','/')
+            return '](' + $relative + $match.Groups['anchor'].Value + ')'
+        })
         [IO.File]::WriteAllText($target,$content)
+    }
+    else {
+        Copy-Item -LiteralPath $source -Destination $target
     }
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install-mods.ps1') -Destination $destination
