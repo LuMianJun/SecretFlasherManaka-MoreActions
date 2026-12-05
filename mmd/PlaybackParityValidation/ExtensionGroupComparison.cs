@@ -33,7 +33,6 @@ internal static class ExtensionGroupComparison
                     {
                         using var original=new Original(temporary,rig,reference);
                         original.Evaluate(0);
-                        var correction=rig.sampleHip.position-rig.ReferenceHipPosition;correction.y=0;
                         var paths=rig.bindings.Select(b=>b.path).ToArray();
                         var names=NativeNames(rig);
                         var groups=GroupIds.Select(id=>CreateGroup(id,source,names)).ToArray();
@@ -50,7 +49,7 @@ internal static class ExtensionGroupComparison
                             {
                                 original.Evaluate(query.Seconds*30f);full.Apply(query.Seconds);
                                 var baseline=rig.bindings.Select(b=>new Point(b.sample.position,b.sample.rotation)).ToArray();
-                                var result=Capture(fullActor,full,paths,correction);
+                                var result=Capture(fullActor,full,paths);
                                 Compare(query.Frame,result,baseline,paths,fullDifferences);
                                 snapshots.Add(new(query,baseline,result));
                             }
@@ -66,7 +65,7 @@ internal static class ExtensionGroupComparison
                             foreach(var sample in snapshots)
                             {
                                 playback.Apply(sample.Query.Seconds);
-                                var actual=Capture(actor,playback,paths,correction);
+                                var actual=Capture(actor,playback,paths);
                                 Compare(sample.Query.Frame,actual,sample.Original,paths,versusOriginal);
                                 Compare(sample.Query.Frame,actual,sample.Full,paths,versusFull);
                             }
@@ -78,7 +77,7 @@ internal static class ExtensionGroupComparison
                         }
                         var assigned=groups.SelectMany(g=>g.Tracks).ToHashSet(StringComparer.Ordinal);
                         cases.Add(new{motion=Path.GetFileName(Path.GetDirectoryName(path)),sourceSha256=Hash(path),effectiveInputSha256=Hash(temporary),reference=reference.ToString(),
-                            heightMultiplier=1.125,bones=paths.Length,readerFrameCount=limit,queries=times.Length,firstFrameControllerOriginCorrection=V(correction),
+                            heightMultiplier=1.125,bones=paths.Length,readerFrameCount=limit,queries=times.Length,
                             fullVersusUpstream=Describe(fullDifferences),groups=measured,
                             skippedGroups=groups.Where(g=>g.ActiveTracks.Length==0).Select(g=>new{group=g.Id,tracks=g.Tracks,reason="No active selected extension controls; exact neutral detection, not a magnitude threshold."}).ToArray(),
                             unassignedActiveTracks=source.tracks.Where(p=>!UpstreamMotionSupport.Contains(p.Key)&&!assigned.Contains(p.Key)&&Active(p.Value)).Select(p=>p.Key).OrderBy(n=>n,StringComparer.Ordinal).ToArray()});
@@ -169,11 +168,11 @@ internal static class ExtensionGroupComparison
         var solver=(UpstreamBodySolver)typeof(RuntimeVmdPose).GetField("solver",Flags).GetValue(pose);
         if(solver.Reader.FrameCount!=expected)throw new Exception($"Group reader FrameCount changed: expected={expected}, actual={solver.Reader.FrameCount}");
     }
-    static Point[] Capture(NativeBundleRegression.NativeActor actor,RuntimeVmdPose pose,string[] paths,Vector3 correction)
+    static Point[] Capture(NativeBundleRegression.NativeActor actor,RuntimeVmdPose pose,string[] paths)
     {
         var inverse=Quaternion.Inverse(actor.Root.transform.rotation);var root=actor.Root.transform.position;
         var travel=inverse*pose.RootDisplacement;
-        return paths.Select(path=>new Point(inverse*(actor.Bones[path].position-root)+travel+correction,inverse*actor.Bones[path].rotation)).ToArray();
+        return paths.Select(path=>new Point(inverse*(actor.Bones[path].position-root)+travel,inverse*actor.Bones[path].rotation)).ToArray();
     }
     static Dictionary<string,Difference> Records(string[] paths)=>paths.ToDictionary(path=>path,_=>new Difference());
     static void Compare(float frame,Point[] actual,Point[] expected,string[] paths,Dictionary<string,Difference> records)
@@ -189,7 +188,7 @@ internal static class ExtensionGroupComparison
             input="Reader-recognized RawBoneKeys and RawIkFrames are preserved for identical standard input/FrameCount. Only selected group lookups and its unknown native raw keys are added, to avoid alias leakage from other native controls.",
             activeDetection="Same exact normalized quaternion and translation neutral test as MmdAdditionalTracks.Track.Active; no approximate animation threshold.",
             sampling="Every third source frame and n+0.375, supported endpoint; seconds=(frame/30f), effective frame=seconds*30f on both sides.",
-            coordinateConvention="Same native heading removed and controller RootDisplacement reconstructed; fixed upstream first-frame horizontal origin only; no per-frame/bone alignment.",
+            coordinateConvention="Native heading undone. Horizontal controller travel reconstructed from the reference pose, including the opening offset.",
             positionThresholdM=.0001,rotationThresholdDegrees=.05,expectedCases,completedCases=cases.Count,comparisonCompleted=completed,parityPassed=(bool?)null,cases};
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         File.WriteAllText(path,JsonSerializer.Serialize(result,new JsonSerializerOptions{WriteIndented=true}));
@@ -202,7 +201,6 @@ internal static class ExtensionGroupComparison
         return 4*Math.Asin(Math.Min(1,Math.Sqrt(Math.Min(plus,minus))/2))*180/Math.PI;
     }
     static string Hash(string path)=>Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
-    static float[] V(Vector3 value)=>[value.x,value.y,value.z];
     readonly record struct Query(float Frame,float Seconds);
     readonly record struct Point(Vector3 Position,Quaternion Rotation);
     sealed record Snapshot(Query Query,Point[] Original,Point[] Full);

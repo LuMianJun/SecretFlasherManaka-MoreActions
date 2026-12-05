@@ -73,7 +73,7 @@ internal static class UpstreamCompatibilityRegression
                         var expectedHip=nativeHipPosition+actor.avatar.transform.rotation*Vector3.up*
                             (oracle.Bones[HumanBodyBones.Hips].position.y-oracle.ReferenceHipHeight);
                         check(Vector3.Distance(expectedHip,actor.bones[Hips].position)<.0001f,"Hips retain authored initial vertical offset against the native reference height");
-                        var expectedDisplacement=actor.avatar.transform.rotation*(oracle.Bones[HumanBodyBones.Hips].position-oracleOrigin);expectedDisplacement.y=0;
+                        var expectedDisplacement=actor.avatar.transform.rotation*(oracle.Bones[HumanBodyBones.Hips].position-oracle.ReferenceHipPosition);expectedDisplacement.y=0;
                         check(Vector3.Distance(expectedDisplacement,pose.RootDisplacement)<.0001f,"Controller travel uses the upstream absolute hip displacement once");
                         check(Vector3.Distance(actor.avatar.transform.rotation*oracleLoop,pose.LoopRootDisplacement)<.0001f,"Loop travel uses the upstream cycle displacement once");
                         var state=actor.bones.ToDictionary(p=>p.Key,p=>new State(p.Value));
@@ -83,7 +83,9 @@ internal static class UpstreamCompatibilityRegression
                         check(Vector3.Distance(displacement,pose.RootDisplacement)<.00001f,"Repeated sampling exposes absolute controller displacement");
                         check(pose.RootDisplacement.y==0&&pose.LoopRootDisplacement.y==0,"Controller displacement stays horizontal");
                     }
-                    check(pose.RootDisplacement.sqrMagnitude<.00000001f,"Nonzero first-frame travel is the controller origin");
+                    var initialOffset=actor.avatar.transform.rotation*(oracleOrigin-oracle.ReferenceHipPosition);initialOffset.y=0;
+                    check(initialOffset.sqrMagnitude>.00001f&&Vector3.Distance(pose.RootDisplacement,initialOffset)<.0001f,
+                        "First sample retains the authored horizontal offset from the reference pose");
                     check(pose.LoopRootDisplacement.sqrMagnitude>.00001f,"A moving loop exposes its per-cycle controller displacement");
                 }
                 check(saved.All(p=>p.Value.Matches(actor.bones[p.Key])),"Stopping restores the native local TRS of every owned bone");
@@ -286,7 +288,8 @@ internal static class UpstreamCompatibilityRegression
         readonly GameObject root;
         internal readonly Dictionary<HumanBodyBones,Transform> Bones=new();
         internal readonly UpstreamBodySolver Solver;
-        internal readonly float ReferenceHipHeight;
+        internal readonly Vector3 ReferenceHipPosition;
+        internal float ReferenceHipHeight=>ReferenceHipPosition.y;
         internal SolverFixture(MmdTargetSnapshot snapshot,MmdMotion motion,MmdReferencePose reference)
         {
             root=new("UpstreamCompatibilityOracle");
@@ -304,7 +307,7 @@ internal static class UpstreamCompatibilityRegression
                 sample.rotation=snapshot.Rest[path].rotation;samples.Add(path,sample);
             }
             foreach(var item in StandardPaths())if(samples.TryGetValue(item.path,out var sample))Bones.Add(item.bone,sample);
-            ReferenceHipHeight=Bones[HumanBodyBones.Hips].position.y;
+            ReferenceHipPosition=Bones[HumanBodyBones.Hips].position;
             var thighs=(Bones[HumanBodyBones.LeftUpperLeg].position+Bones[HumanBodyBones.RightUpperLeg].position)*.5f;
             var waistPivot=new Vector3(thighs.x,.4f*ReferenceHipHeight+.6f*thighs.y,-ReferenceHipHeight*.02f);
             Solver=new(new UpstreamAvatar(root.transform,Bones),motion,reference==MmdReferencePose.A,controlWaistPivot:waistPivot);

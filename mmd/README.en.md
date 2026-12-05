@@ -390,7 +390,7 @@ By default, the plugin generates an A-pose skeleton using the character's existi
 
 Use `"A"` or omit the field for the default reference, then restart after editing. This is a general A-pose reference and may differ from the author's model in pose and proportions. Joined hands, face touching, hand holding, kneeling, and similar contacts can still be offset; the plugin does not automatically adapt contact points.
 
-Motion movement is retained by default. Horizontal movement uses the game character controller with collision; blocking or cancellation leaves the character at the position reached. Vertical motion is relative to the reference pose and retains first-frame crouching or lifting, so feet may leave the floor as part of the motion. The supplied camera and character movement follow their original tracks independently.
+Motion movement is retained by default. Horizontal movement starts from the player’s position at playback start and includes the VMD’s opening offset. The game character controller handles collisions and leaves the player at the position reached if blocked or canceled. Vertical motion is relative to the reference pose and retains first-frame crouching or lifting, so feet may leave the floor as part of the motion. The supplied camera and character movement follow their original tracks independently.
 
 The game handles hair, skirt, and other secondary physics. The plugin automatically prepares resources, warms the skeleton cache, and rebinds the character after loading saves or changing scenes.
 

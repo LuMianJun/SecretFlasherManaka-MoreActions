@@ -45,11 +45,7 @@ foreach(string path in files)
             try
             {
                 using var original=new Original(temporary,oracleRig,reference);
-                // Establish the original first-frame anchor independently of
-                // RuntimeVmdPose's horizontal controller-motion extraction.
                 original.Evaluate(0);
-                var sourceOrigin=oracleRig.sampleHip.position;
-                var originCorrection=sourceOrigin-oracleRig.ReferenceHipPosition;originCorrection.y=0;
                 var nativeRoot=liveActor.Root.transform.position;
                 var heading=liveActor.Root.transform.rotation;
                 using var playback=new RuntimeVmdPose(liveActor.Root,new ActionDefinition{Id=args[0]+"-"+Path.GetFileName(Path.GetDirectoryName(path)),WriteFaceMorphs=false,Loop=false},extended?source:common,reference);
@@ -71,7 +67,7 @@ foreach(string path in files)
                     foreach(var binding in oracleRig.bindings)
                     {
                         var live=liveActor.Bones[binding.path];
-                        var p=Quaternion.Inverse(heading)*(live.position-nativeRoot)+travel+originCorrection;
+                        var p=Quaternion.Inverse(heading)*(live.position-nativeRoot)+travel;
                         var q=Quaternion.Inverse(heading)*live.rotation;
                         records[binding.path].Add(frame,Vector3.Distance(p,binding.sample.position),Degrees(q,binding.sample.rotation));
                     }
@@ -81,8 +77,7 @@ foreach(string path in files)
                 if(parityPassed==false)allPassed=false;
                 var changed=records.Where(p=>p.Value.PositionM>=.0001||p.Value.RotationDegrees>=.05).ToDictionary(p=>p.Key,p=>p.Value);
                 cases.Add(new{motion=Path.GetFileName(Path.GetDirectoryName(path)),sourceSha256=Hash(path),effectiveInputSha256=Hash(temporary),reference=reference.ToString(),heightMultiplier=1.125,
-                    queries,bones=records.Count,maxPositionM=maxP,maxRotationDegrees=maxQ,parityPassed,comparisonCompleted=true,changedBones=changed.Count,differences=records,
-                    firstFrameControllerOriginCorrection=V(originCorrection)});
+                    queries,bones=records.Count,maxPositionM=maxP,maxRotationDegrees=maxQ,parityPassed,comparisonCompleted=true,changedBones=changed.Count,differences=records});
                 Console.WriteLine($"PLAYBACK_{args[0].ToUpperInvariant()} {(extended?"MEASURED":parityPassed==true?"PASS":"FAIL")} motion={Path.GetFileName(Path.GetDirectoryName(path))} reference={reference} queries={queries} bones={records.Count} maxP={maxP:R} maxQ={maxQ:R} changedBones={changed.Count}");
             }
             finally{MmdRigCache.Return(oracleRig);}
@@ -94,7 +89,7 @@ var summary=new{schema=1,stage=args[0],fixedUpstreamCommit="2cee8abd56c68ad3e88b
     upstreamSourcesSha256=new[]{"UnityVMDPlayer.cs","UnityVMDReader.cs","UnityVMDQuaternionExtentions.cs"}.ToDictionary(n=>n,n=>Hash(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../..","UpstreamValidation/reference",n)))),
     scope=extended?"Full optional-track playback compared against the same unmodified upstream standard baseline. Nonzero extension effects are reported, not called parity errors or automatically accepted as correct; separate extension contracts verify their intended effect.":"RuntimeVmdPose with unsupported extension tracks removed, compared against unmodified original Player reading the same effective standard input. All 80 native bone points and orientations are checked after real game-output transfer and horizontal controller displacement reconstruction.",
     sampling="Same single-precision seconds on both sides: every third source frame and n+0.375, plus the supported endpoint. Original input frame is (frame/30f)*30f, exactly as RuntimeVmdPose. Full source-frame core parity is a separate gate.",
-    coordinateConvention="Native heading undone. Horizontal controller travel reconstructed, plus only the fixed initial source-origin offset; no per-frame or per-bone alignment, no floor correction.",
+    coordinateConvention="Native heading undone. Horizontal controller travel reconstructed from the reference pose, including the opening offset.",
     positionToleranceM=.0001,rotationToleranceDegrees=.05,parityPassed=extended?(bool?)null:allPassed,comparisonCompleted=true,cases};
 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(args[2]))!);
 File.WriteAllText(args[2],JsonSerializer.Serialize(summary,new JsonSerializerOptions{WriteIndented=true}));
@@ -119,7 +114,6 @@ static MmdMotion CoreOnly(MmdMotion source)
     return motion;
 }
 static string Hash(string path)=>Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
-static float[] V(Vector3 p)=>[p.x,p.y,p.z];
 static double Degrees(Quaternion a,Quaternion b)
 {
     var aa=a.normalized;var bb=b.normalized;

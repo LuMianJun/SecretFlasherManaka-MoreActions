@@ -21,7 +21,6 @@ public sealed partial class RuntimeVmdPose : IActionPose,IActionRootMotionPose,I
     readonly List<MmdMorphBindings.Binding> morphs=new();
     readonly bool[] write;
     readonly bool writeHip;
-    readonly Vector3 originHip;
     readonly Vector3 horizontalHipAnchor;
     readonly Quaternion rootBasis;
     bool disposed;
@@ -77,14 +76,15 @@ public sealed partial class RuntimeVmdPose : IActionPose,IActionRootMotionPose,I
                 var nativeHip=Quaternion.Inverse(rootBasis)*(rig.hip.position-rig.liveRoot.position);
                 horizontalHipAnchor=new Vector3(nativeHip.x,0,nativeHip.z);
             }
-            Evaluate(0);originHip=rig.sampleHip.position;
+            Evaluate(0);
+            var firstHipPosition=rig.sampleHip.position;
             if(writeHip&&action.Loop)
             {
                 additional.RestoreSamples();solver.EvaluateLoopEndpoint();
-                additional.Apply(motion.lastFrame);LoopRootDisplacement=HorizontalWorld(rig.sampleHip.position-originHip);
+                additional.Apply(motion.lastFrame);LoopRootDisplacement=HorizontalWorld(rig.sampleHip.position-firstHipPosition);
                 additional.RestoreSamples();solver.Reset();Evaluate(0);
             }
-            if(writeHip)global::Plugin.LogSource?.LogInfo("MMD_VERTICAL_BASELINE id="+action.Id+" mode=avatar-root-reference firstOffsetM="+(originHip.y-rig.ReferenceHipPosition.y).ToString("F5",System.Globalization.CultureInfo.InvariantCulture));
+            if(writeHip)global::Plugin.LogSource?.LogInfo("MMD_VERTICAL_BASELINE id="+action.Id+" mode=avatar-root-reference firstOffsetM="+(firstHipPosition.y-rig.ReferenceHipPosition.y).ToString("F5",System.Globalization.CultureInfo.InvariantCulture));
         }
         catch
         {
@@ -114,7 +114,7 @@ public sealed partial class RuntimeVmdPose : IActionPose,IActionRootMotionPose,I
         Vector3 hipAnchor;
         if(writeHip)
         {
-            RootDisplacement=HorizontalWorld(sampleHipPosition-originHip);
+            RootDisplacement=HorizontalWorld(sampleHipPosition-rig.ReferenceHipPosition);
             // Sampled height and the stable starting X/Z follow the current
             // avatar placement, including movement from the controller.
             hipAnchor=rig.liveRoot.position+heading*(horizontalHipAnchor+Vector3.up*sampleHipPosition.y);
