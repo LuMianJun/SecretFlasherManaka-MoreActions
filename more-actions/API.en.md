@@ -54,6 +54,7 @@ If your mod supplies a dedicated IKU animation, set `hasIku: true` and retain `r
 
 - **Released 1.7.0** provides the `TryBeginAction` signature shown above. External sessions read the arousal rate from `ecstasyPerSecond` or the `nativeKind` preset.
 - **1.7.1** retains the original overload and adds one that takes `ExternalActionOptions` and `ExternalActionProfile[]`. Mods that call the new overload should set their minimum dependency version to `1.7.1`. The bicycle uses it to manage pedaling and saddle-use effects within one ride session.
+- **1.8.0** supports registering actions for native chairs. External sessions read their supported settings from `action.json`, which can also hold caller-specific settings.
 
 ### 1.7.1 grouped session parameters
 

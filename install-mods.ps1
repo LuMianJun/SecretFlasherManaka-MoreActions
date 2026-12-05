@@ -146,5 +146,5 @@ try {
     }
     throw $failure
 }
-Write-Output "Installed SFM More Actions 1.7.1, MMD 1.5.3, NPC Spectators 1.0.1. Backup: $backupRoot"
+Write-Output "Installed SFM More Actions 1.8.0, MMD 1.6.0, NPC Spectators 1.0.1. Backup: $backupRoot"
 Write-Output ("Migrated user files: " + $created.Count + "; retired legacy DLLs: " + $retired.Count)

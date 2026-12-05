@@ -54,6 +54,7 @@ if (session == null) return;
 
 - **已发布的 1.7.0** 提供上面示例中的 `TryBeginAction`。外部会话可读取 `ecstasyPerSecond`，也可以用 `nativeKind` 取得预设速率。
 - **1.7.1** 保留旧重载，并新增接收 `ExternalActionOptions` 和 `ExternalActionProfile[]` 的重载。调用新重载的模组应将最低依赖版本设为 `1.7.1`。自行车用它在一次骑行里分别管理踩踏和座椅使用的属性。
+- **1.8.0** 支持注册原版椅子上的坐姿动作。外部会话只读取自身支持的配置字段，调用方可以在同一份 `action.json` 保留自有配置。
 
 ### 1.7.1 分组会话参数速查
 
