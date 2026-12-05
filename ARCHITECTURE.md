@@ -91,7 +91,7 @@ mmd/Plugin/
 - MmdRigPreparation 在主线程分帧采集快照与创建原生骨轴采样树；文件读取仍在后台。MmdRigCache 管理租借、体型匹配、跨场景重绑与淘汰。快照仅存内存，不生成或回写骨骼清单。
 - UpstreamBodySolver 保留固定 UnityVMDPlayer 的 FK、嵌套腿部解算和 n/n+1 插值。游戏路径建立独立中心、槽、腰和上下半身支点，按父先子后写回，并在当前全亲坐标下计算腿形补偿及足部朝向。UpstreamValidation 对照未注入游戏控制层的路径，CompatibilityValidation 验证游戏适配。
 - MmdAdditionalTracks 在标准 FK 与 IK 之间接入腰／取消、肩P/C、上半身3和拇指0，IK 后叠加捩与 D/EX。这些轨道会改变有效姿势，必须先禁用附加层比较标准完整写回，再恢复附加层逐骨记录变化并核对扩展契约；不能仅凭代码分层认定输出差异合理。
-- RuntimeVmdPose 写回受控骨、表情、走位和原生租约；可选骨仅在有轨且遮罩允许时接管，以当前原生姿势叠加增量，保留父变换及尺寸。游戏 Animator 继续运行；水平走位由 CharacterController.Move 处理。带接触计划的试验构建可在走位后探测地面，按匹配的计划重解支撑手脚。设置默认关闭。
+- RuntimeVmdPose 写回受控骨、表情、走位和原生租约；可选骨仅在有轨且遮罩允许时接管，以当前原生姿势叠加增量，保留父变换及尺寸。游戏 Animator 继续运行；水平走位由 CharacterController.Move 处理。
 - 转盘显隐和别名变化不重采角色快照；体型、目标或绑定资源变化重新校验。真体型变更会使旧的活动几何失效并归还原生控制；位置、朝向、原生基线和对象存活状态仍实时读取。
 - MmdCameraDriver 单独管理配套镜头，通过更多动作 API 对齐播放时间，不接管播放请求。
 - Plugin.Version 是 MMD 入口和准备完成日志共同使用的版本来源。

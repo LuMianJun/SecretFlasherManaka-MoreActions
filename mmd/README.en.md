@@ -78,7 +78,6 @@ Open **Settings → More Actions**:
 - **Overlay game expressions:** on by default. Adds motion expressions to the game's expressions; turn it off to use only the motion's expressions.
 - **Face camera tracking:** lets the native face camera track the head during playback. Visibility still follows the game's settings.
 - **Use supplied camera:** enables or disables the motion's supplied camera.
-- **Hand and foot ground contact IK (experimental)** appears in builds with embedded contact plans and is off by default. It can reduce floor clipping during support poses and may change the resulting motion.
 
 For an audience, install NPC Spectators, open **Settings → Game System**, enable spectators, **MMD actions**, and **All MMD actions**, then close settings and play a motion.
 
@@ -376,7 +375,7 @@ For example, trigger spectators only for this action:
 
 Requires NPC Spectators with its global switch enabled. Stopping the action releases this request automatically. Full event parameters and sound/footstep examples are in the accompanying [动作事件说明.zh-CN.md — Chinese](../shared/动作事件说明.zh-CN.md).
 
-### Reference poses and ground contact
+### Reference poses
 
 motion.vmd is the only required file; add other resources as needed. Without music, playback is silent. Without a supplied camera, the game camera is used. The virtual MMD skeleton is generated from the game character's mesh bind pose; `referencePose` selects an A/T reference.
 

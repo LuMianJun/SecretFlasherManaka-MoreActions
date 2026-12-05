@@ -10,7 +10,7 @@ namespace SFM.Mmd;
 
 // Upstream owns the complete hidden-avatar solve. This class only transfers
 // selected outputs, native-body ownership, expressions and controller motion.
-public sealed partial class RuntimeVmdPose : IActionPose,IActionRootMotionPose,IActionFacePose,IActionBodyPose
+public sealed class RuntimeVmdPose : IActionPose,IActionRootMotionPose,IActionFacePose,IActionBodyPose
 {
     readonly RuntimeVmdRig rig;
     readonly MmdMotion motion,faceMotion;
@@ -134,11 +134,8 @@ public sealed partial class RuntimeVmdPose : IActionPose,IActionRootMotionPose,I
         face?.Begin();
         if(face!=null)foreach(var m in morphs)
             if(m.Renderer!=null)face.Write(m.Renderer,m.Index,faceMotion.Morph(m.Source,seconds));
-        MarkGroundContactFrame(seconds);
         return true;
     }
-    partial void MarkGroundContactFrame(float seconds);
-    partial void ReleaseGroundContact();
     public void RestoreNativeFace()=>face?.RestoreNativeFace();
     public void RestoreNativeBody()=>body.RestoreNativeBody();
     public void BeginNativeBody()=>body.BeginNativeBody();
@@ -148,7 +145,6 @@ public sealed partial class RuntimeVmdPose : IActionPose,IActionRootMotionPose,I
     public void Dispose()
     {
         if(disposed)return;disposed=true;
-        ReleaseGroundContact();
         try
         {
             try{body?.Dispose();}
