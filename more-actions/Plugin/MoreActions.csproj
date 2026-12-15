@@ -105,6 +105,9 @@
     <Compile Include="Import/UnityActionIdentity.cs" />
     <Compile Include="Import/UnityActionOverrides.cs" />
     <Compile Include="Import/WaveAudio.cs" />
+    <Compile Include="Import/ActionReloadFiles.cs" />
+    <Compile Include="Import/ActionReload.cs" />
+    <Compile Include="Import/UnityActionReload.cs" />
     <Compile Include="../../shared/ModOptions.cs" Link="ModOptions.cs" />
   </ItemGroup>
   <ItemGroup>

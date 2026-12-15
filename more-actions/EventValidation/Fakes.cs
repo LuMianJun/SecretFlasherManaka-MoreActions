@@ -375,7 +375,7 @@ namespace SFM.ModSettings
 namespace SFM.Actions
 {
     internal static class ActionSamplingRigPool { internal static void Prune(){} internal static void Clear(){} }
-    internal static class NativeAnimationReplacements { internal static void Configure(BepInEx.Configuration.ConfigFile config){}internal static void Tick(UnityEngine.Animator animator){}internal static void Release(){} }
+    internal static class NativeAnimationReplacements { internal static void Configure(BepInEx.Configuration.ConfigFile config){}internal static void Tick(UnityEngine.Animator animator){}internal static void Release(){} internal static void CollectRetired(){} }
     internal static class ActionSettingsApi
     {
         internal static void Initialize(){}
@@ -384,7 +384,14 @@ namespace SFM.Actions
     }
     public static class ActionFaceSettings { public static bool KeepGameExpressions {get;set;}=true; }
     public static class RingActionMenu { public static BepInEx.Configuration.ConfigEntry<string> LastActions; }
-    internal static class ActionBundleImport { internal static void Begin(string directory,string provider){} internal static void Tick(){} internal static void Clear(){} }
+    internal static class ActionBundleImport { internal static void Begin(string directory,string provider,Action<string,string,ActionDefinition[],UnityEngine.AnimationClip[]> loaded){} internal static void Tick(){} internal static void Clear(){} }
+    internal static class UnityActionReload
+    {
+        internal static void Configure(string directory) { }
+        internal static void TrackExplicit(string bundle, ActionPackLoader.Pack[] packs) { }
+        internal static void TrackAuto(string bundle,string json,ActionDefinition[] definitions,UnityEngine.AnimationClip[] clips) { }
+    }
+    internal static class ActionReload { internal static void Tick() { } }
     internal sealed class MotionFaceCamera { public bool Begin(ExposureUnnoticed2.Object3D.Player.Scripts.PlayerController owner) => owner != null; public void RefreshAfterPose() {} public void End() {} public bool ShouldDefer(ExposureUnnoticed2.Object3D.Camera.FaceCameraController camera) => true; }
     internal sealed class LoadedAction
     {

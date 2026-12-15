@@ -23,6 +23,8 @@ internal static class MoreActionsSettingsPage
         internal GameSystemMenuView View;
         internal ReplacementBrowserView Browser;
         internal ButtonView ManageButton;
+        internal ButtonView ReloadButton;
+        internal string LastReloadStatus;
     }
     static readonly Dictionary<IntPtr,State> states=new();
     internal static bool Owns(GameSystemMenuView view)=>view!=null&&view.gameObject.name==PanelName;
@@ -76,6 +78,25 @@ internal static class MoreActionsSettingsPage
         if(state.Browser!=null){state.Browser.Refresh();return;}
         if(state.Revision==ModOptions.Revision&&state.Language==ActionNames.Language)return;
         ModOptions.Add(view);
+        if (state.ReloadButton == null)
+        {
+            state.ReloadButton = NativeSettingsUi.Entry(state.Menu.keyconfigButton.gameObject,
+                view.futanariDisable.transform.parent, "MoreActionsReloadActions", "", () =>
+                {
+                    ActionReload.Request();
+                    DescribeReload(state);
+                });
+            var layout = state.ReloadButton.gameObject.GetComponent<LayoutElement>() ??
+                state.ReloadButton.gameObject.AddComponent<LayoutElement>();
+            layout.preferredHeight = 42;
+            layout.minHeight = 42;
+        }
+        state.ReloadButton.gameObject.SetActive(true);
+        state.ReloadButton.transform.SetAsLastSibling();
+        NativeSettingsUi.Labels(state.ReloadButton.gameObject);
+        state.ReloadButton.SetText(ReloadTitle());
+        state.ReloadButton.gameObject.GetComponent<Button>().interactable = !ActionReload.Busy;
+        if (state.LastReloadStatus != ActionReload.Status && ActionReload.Status != null) DescribeReload(state);
         if(state.ManageButton==null)
         {
             state.ManageButton=NativeSettingsUi.Entry(state.Menu.keyconfigButton.gameObject,view.futanariDisable.transform.parent,
@@ -90,6 +111,15 @@ internal static class MoreActionsSettingsPage
         if(group!=null)group.ReSearchButton(false,false);
         LayoutRebuilder.MarkLayoutForRebuild(view.futanariDisable.transform.parent.GetComponent<RectTransform>());
         state.Revision=ModOptions.Revision;state.Language=ActionNames.Language;
+    }
+    static string ReloadTitle() => ActionNames.Text("動作を再読み込み", "Reload actions", "重新加载动作",
+        "重新載入動作", "동작 다시 불러오기");
+    static void DescribeReload(State state)
+    {
+        state.LastReloadStatus = ActionReload.Status;
+        state.Menu.descriptionTitle.text = ReloadTitle();
+        state.Menu.description.text = ActionReload.Status;
+        state.Menu.descriptionParent.SetActive(true);
     }
     static void OpenBrowser(GameSystemMenuView view)
     {

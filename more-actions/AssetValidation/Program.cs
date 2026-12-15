@@ -148,11 +148,15 @@ namespace UnityEngine
     {
         public static AssetBundle LoadFromFile(string path){Boundary.UnityCall();return new();}
         public string[] GetAllAssetNames()=>[];
-        public T LoadAsset<T>(string path) where T:new()=>new(); public void Unload(bool all){}
+        public T LoadAsset<T>(string path) where T:Object=>Activator.CreateInstance<T>(); public void Unload(bool all){}
     }
 }
 namespace SFM.Actions
 {
+    internal static class NativeAnimationReplacements
+    {
+        internal static void Retire(AnimationClip clip) => UnityEngine.Object.Destroy(clip);
+    }
     public sealed class BreastSizeClips { public string SmallClip,BigClip; public float[] Thresholds {get;set;} }
     public sealed class ActionVariantsDefinition { public Dictionary<string,BreastSizeClips> BreastSize {get;set;} = new(); public string[] AlternateClips {get;set;} = []; }
     public sealed class ActionDefinition {public string Id,AudioFile,AudioPath,AudioAsset="",BundlePath="",ClipAsset="",ResolvedIkuClipAsset;public IActionSource RuntimeSource;public ActionVariantsDefinition Variants;}

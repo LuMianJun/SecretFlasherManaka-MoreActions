@@ -40,8 +40,10 @@ public sealed class Plugin : BasePlugin
         ActionDriver.Current = AddComponent<ActionDriver>();
         new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
         var pluginDirectory = Path.GetDirectoryName(typeof(Plugin).Assembly.Location);
-        int count = ActionPackLoader.Load(Path.GetFullPath(Path.Combine(pluginDirectory, packs.Value)), Guid);
-        ActionBundleImport.Begin(Path.GetFullPath(Path.Combine(pluginDirectory, packs.Value)), Guid + ".bundles");
+        var directory = Path.GetFullPath(Path.Combine(pluginDirectory, packs.Value));
+        int count = ActionPackLoader.Load(directory, Guid, UnityActionReload.TrackExplicit);
+        ActionBundleImport.Begin(directory, Guid + ".bundles", UnityActionReload.TrackAuto);
+        UnityActionReload.Configure(directory);
 
         Log.LogInfo("MORE_ACTIONS_READY version=" + Version + " packs=" + count + " ring=true nativeRestrictions=true runtimeSources=true settings=true");
     }

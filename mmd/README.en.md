@@ -17,7 +17,7 @@ The included `Toca Toca` motion is ready to play from the radial menu. Use the s
 1. Open `BepInEx/plugins/SFMVmdProbe/Motions`.
 2. Create a folder. Its name becomes the action's in-game display name.
 3. Put the motion files inside and use the filenames below.
-4. Restart the game, then play the action as described in the next section.
+4. Select **Settings → More Actions → Reload actions**, then play the action as described in the next section.
 
 | Filename | Purpose | Required |
 | --- | --- | --- |
@@ -196,7 +196,7 @@ The camera still uses camera.vmd automatically. Height offset defaults to 0; pos
 }
 ```
 
-Examples can be combined in one JSON object. Use one action.json per motion folder and restart after editing.
+Examples can be combined in one JSON object. Use one action.json per motion folder and reload actions from More Actions settings after editing.
 
 ### action.json structure
 
@@ -389,7 +389,7 @@ By default, the plugin generates an A-pose skeleton using the character's existi
 }
 ```
 
-Use `"A"` or omit the field for the default reference, then restart after editing. This is a general A-pose reference and may differ from the author's model in pose and proportions. Joined hands, face touching, hand holding, kneeling, and similar contacts can still be offset; the plugin does not automatically adapt contact points.
+Use `"A"` or omit the field for the default reference, then reload actions from More Actions settings. This is a general A-pose reference and may differ from the author's model in pose and proportions. Joined hands, face touching, hand holding, kneeling, and similar contacts can still be offset; the plugin does not automatically adapt contact points.
 
 Motion movement is retained by default. Horizontal movement starts from the player’s position at playback start and includes the VMD’s opening offset. The game character controller handles collisions and leaves the player at the position reached if blocked or canceled. Vertical motion is relative to the reference pose and retains first-frame crouching or lifting, so feet may leave the floor as part of the motion. The supplied camera and character movement follow their original tracks independently.
 
@@ -479,10 +479,10 @@ More Actions supplies global music volume, expression overlay, and face-camera s
 
 ### Troubleshooting
 
-- **Action missing:** check the motion.vmd filename, folder, and JSON. Wait for preparation and reopen the radial menu. Restart after file changes.
+- **Action missing:** check the motion.vmd filename, folder, and JSON. Wait for preparation and reopen the radial menu. Reload actions from More Actions settings after editing files.
 - **Specified file does not load:** check paths relative to action.json. A missing explicit file does not select the default file. Expression and lip layers retain preceding results; camera and lyrics are skipped. Check the log for the cause. vmdFile cannot be empty.
 - **No music:** check BGM.wav, BGM.mp3, or audioFile, plus game and plugin volumes.
-- If lyrics do not appear, check that the `lyricsFile` path or default `lyrics.lrc` contains UTF-8 timed lines and that the motion is playing music. Restart the game after editing files.
+- If lyrics do not appear, check that the `lyricsFile` path or default `lyrics.lrc` contains UTF-8 timed lines and that the motion is playing music. Reload actions from More Actions settings after editing files.
 - **No supplied camera:** check camera.vmd and enable **Use supplied camera**.
 - **Expressions still overlay or do not move:** check keepGameExpressions, writeFaceMorphs, and whether the VMD contains supported expression tracks.
 - **Playback stops without input:** some actions can stop early at certain shopping-mall locations, a known issue.

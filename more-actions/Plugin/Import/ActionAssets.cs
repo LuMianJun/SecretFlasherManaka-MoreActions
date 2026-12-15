@@ -8,7 +8,7 @@ namespace SFM.Actions;
 
 internal static class ActionAssets
 {
-    sealed class Entry
+    internal sealed class Entry
     {
         internal ActionDefinition Definition;
         internal LoadedAction Assets;
@@ -16,6 +16,7 @@ internal static class ActionAssets
         internal NativeAudioLoad NativeAudio;
         internal Exception Error;
         internal bool Ready;
+        internal bool OwnsBundleAssets = true;
         internal long MaxUploadMs;
         internal long MaxWaveStepTicks;
         internal string WaveBackend;
@@ -24,13 +25,17 @@ internal static class ActionAssets
         {
             Wave?.Dispose(); Wave = null;
             NativeAudio?.Dispose(); NativeAudio = null;
-            if (Assets?.Audio != null) UnityEngine.Object.Destroy(Assets.Audio);
-            if (Assets?.Clip != null) UnityEngine.Object.Destroy(Assets.Clip);
-            if (Assets?.AlternateClips != null)
-                foreach (var clip in Assets.AlternateClips) UnityEngine.Object.Destroy(clip);
-            if (Assets?.SizeClips != null)
-                foreach (var sizeClip in Assets.SizeClips) UnityEngine.Object.Destroy(sizeClip);
-            if (Assets?.IkuClip != null) UnityEngine.Object.Destroy(Assets.IkuClip);
+            if (Assets?.Audio != null && (OwnsBundleAssets || !string.IsNullOrEmpty(Definition.AudioPath)))
+                UnityEngine.Object.Destroy(Assets.Audio);
+            if (OwnsBundleAssets && Assets != null)
+            {
+                if (Assets.Clip != null) NativeAnimationReplacements.Retire(Assets.Clip);
+                if (Assets.AlternateClips != null)
+                    foreach (var clip in Assets.AlternateClips) NativeAnimationReplacements.Retire(clip);
+                if (Assets.SizeClips != null)
+                    foreach (var clip in Assets.SizeClips) NativeAnimationReplacements.Retire(clip);
+                if (Assets.IkuClip != null) NativeAnimationReplacements.Retire(Assets.IkuClip);
+            }
             Assets = null;
         }
     }
@@ -38,6 +43,14 @@ internal static class ActionAssets
     static int revision = -1;
     internal static int ReadyRevision { get; private set; }
     static string requested;
+    internal static bool IsReadyForReload
+    {
+        get
+        {
+            Refresh();
+            return entries.Values.All(entry => entry.Ready || entry.Error != null);
+        }
+    }
 
     static void Refresh()
     {
@@ -67,10 +80,25 @@ internal static class ActionAssets
         Entry entry = requested != null && entries.TryGetValue(requested, out var priority) && !priority.Ready && priority.Error == null ? priority : null;
         entry ??= entries.Values.FirstOrDefault(e => !e.Ready && e.Error == null);
         if (entry == null) return;
+        Step(entry);
+    }
+
+    internal static Entry Accept(Entry entry)
+    {
+        entries.TryGetValue(entry.Definition.Id, out var previous);
+        entries[entry.Definition.Id] = entry;
+        ReadyRevision++;
+        return previous;
+    }
+
+    internal static void Step(Entry entry) => Step(entry, null, null);
+
+    internal static void Step(Entry entry, AssetBundle sharedBundle, Action<UnityEngine.Object> retain)
+    {
         try
         {
             var definition = entry.Definition;
-            if (entry.Assets == null) entry.Assets = LoadBundleAssets(definition);
+            if (entry.Assets == null) entry.Assets = LoadBundleAssets(definition, sharedBundle, retain);
             if (!string.IsNullOrEmpty(definition.AudioPath) && entry.Assets.Audio == null)
             {
                 if (NativeAudioLoad.IsMp3(definition.AudioPath))
@@ -97,8 +125,12 @@ internal static class ActionAssets
             }
             if (entry.Assets.Audio != null && entry.Assets.Audio.loadState == AudioDataLoadState.Failed) throw new Exception("Audio data failed to load");
             if (entry.Assets.Audio != null && entry.Assets.Audio.loadState != AudioDataLoadState.Loaded) return;
-            entry.Ready = true; ReadyRevision++;
-            if (requested == definition.Id) requested = null;
+            entry.Ready = true;
+            if (entries.TryGetValue(definition.Id, out var live) && ReferenceEquals(live, entry))
+            {
+                ReadyRevision++;
+                if (requested == definition.Id) requested = null;
+            }
             var audio = entry.Assets.Audio;
             var format = audio == null ? "none" : string.IsNullOrEmpty(definition.AudioPath) ? "bundle" : NativeAudioLoad.IsMp3(definition.AudioPath) ? "mp3" : "wav";
             string waveTiming = entry.WaveBackend == null ? "" : FormattableString.Invariant(
@@ -112,20 +144,27 @@ internal static class ActionAssets
         }
     }
 
-    static LoadedAction LoadBundleAssets(ActionDefinition definition)
+    static LoadedAction LoadBundleAssets(ActionDefinition definition, AssetBundle shared, Action<UnityEngine.Object> retain)
     {
-        AssetBundle bundle = null; AnimationClip clip = null; AnimationClip iku = null; AudioClip audio = null;
+        AssetBundle bundle = shared; AnimationClip clip = null; AnimationClip iku = null; AudioClip audio = null;
         var alternatives = new List<AnimationClip>();
         var sizeClips = new Dictionary<string, AnimationClip>(StringComparer.OrdinalIgnoreCase);
         LoadedBreastSize[] sizeBlends = null;
+        T Load<T>(string asset) where T : UnityEngine.Object
+        {
+            var value = bundle.LoadAsset<T>(asset);
+            if (value != null) retain?.Invoke(value);
+            return value;
+        }
         try
         {
             if (definition.RuntimeSource == null)
             {
-                bundle = AssetBundle.LoadFromFile(definition.BundlePath);
+                bundle ??= AssetBundle.LoadFromFile(definition.BundlePath);
                 if (bundle == null) throw new Exception("Cannot load action bundle");
-                clip = bundle.LoadAsset<AnimationClip>(definition.ClipAsset);
-                if (clip == null || clip.length <= 0) throw new Exception("Animation clip missing or empty");
+                clip = Load<AnimationClip>(definition.ClipAsset);
+                if (clip == null || !float.IsFinite(clip.length) || clip.length <= 0)
+                    throw new Exception("Animation clip missing or empty");
                 if (definition.Variants?.AlternateClips is { Length: > 0 } references)
                 {
                     var names = bundle.GetAllAssetNames();
@@ -133,7 +172,7 @@ internal static class ActionAssets
                     {
                         var matches = names.Where(asset => ActionIkuAssets.Matches(asset, reference)).ToArray();
                         if (matches.Length != 1) throw new ArgumentException("Missing or ambiguous alternate clip: " + reference);
-                        var alternate = bundle.LoadAsset<AnimationClip>(matches[0]);
+                        var alternate = Load<AnimationClip>(matches[0]);
                         if (alternate == null || alternate == clip || alternatives.Any(other => other == alternate))
                             throw new ArgumentException("Invalid or repeated alternate clip: " + reference);
                         alternatives.Add(alternate);
@@ -155,7 +194,7 @@ internal static class ActionAssets
                         var matches = names.Where(name => ActionIkuAssets.Matches(name, reference)).ToArray();
                         if (matches.Length != 1) throw new ArgumentException("Missing or ambiguous breastSize clip: " + reference);
                         if (sizeClips.TryGetValue(matches[0], out var cached)) return cached;
-                        var child = bundle.LoadAsset<AnimationClip>(matches[0]);
+                        var child = Load<AnimationClip>(matches[0]);
                         if (child == null || child == clip || alternatives.Contains(child))
                             throw new ArgumentException("Invalid or repeated breastSize clip: " + reference);
                         sizeClips.Add(matches[0], child);
@@ -177,13 +216,15 @@ internal static class ActionAssets
                 {
                     iku = ActionIkuAssets.Load(bundle, new[] { definition.ResolvedIkuClipAsset },
                         definition.ResolvedIkuClipAsset, definition.Id, out _);
-                    if (iku != null) iku.hideFlags = HideFlags.HideAndDontSave;
+                    if (iku != null) { retain?.Invoke(iku); iku.hideFlags = HideFlags.HideAndDontSave; }
+                    else if (shared != null) throw new InvalidOperationException("IKU clip could not be loaded");
                 }
             }
             if (!string.IsNullOrEmpty(definition.AudioAsset))
             {
-                audio = bundle.LoadAsset<AudioClip>(definition.AudioAsset);
-                if (audio == null || audio.length <= 0) throw new Exception("Audio clip missing or empty");
+                audio = Load<AudioClip>(definition.AudioAsset);
+                if (audio == null || !float.IsFinite(audio.length) || audio.length <= 0)
+                    throw new Exception("Audio clip missing or empty");
                 if (audio.loadState != AudioDataLoadState.Loaded && !audio.LoadAudioData()) throw new Exception("Audio data failed to load");
             }
             if (clip != null) clip.hideFlags = HideFlags.HideAndDontSave;
@@ -194,6 +235,7 @@ internal static class ActionAssets
         }
         catch
         {
+            if (shared != null) throw;
             if (audio != null) UnityEngine.Object.Destroy(audio);
             if (clip != null) UnityEngine.Object.Destroy(clip);
             if (iku != null) UnityEngine.Object.Destroy(iku);
@@ -201,7 +243,7 @@ internal static class ActionAssets
             foreach (var alternate in alternatives) UnityEngine.Object.Destroy(alternate);
             throw;
         }
-        finally { if (bundle != null) bundle.Unload(false); }
+        finally { if (bundle != null && shared == null) bundle.Unload(false); }
     }
 
     internal static void Clear()

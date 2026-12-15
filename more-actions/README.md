@@ -6,6 +6,6 @@
 2. 进入场景并站定，按住数字键 **1–8** 打开转盘。用 **Z / X** 翻页，指向 **CatPose** 或 **V-sign**，松开数字键播放。再次选择或移动可停止。
 3. 要试随包的 **Stock seated poses**，和原版椅子交互，坐稳后按住 **1** 打开通用轮盘。新增动作排在原版坐姿操作后面。
 
-自行添加 Unity 动画包时，放到 `BepInEx/plugins/SFMMoreActions/Actions/` 并重启。替换原版片段时，在 **设置 → 更多动作 → 管理动作替换** 选择来源，开启替换总开关。
+把 Unity 动画包放到 `BepInEx/plugins/SFMMoreActions/Actions/`，然后点 **设置 → 更多动作 → 重新加载动作**。替换原版片段时，在 **设置 → 更多动作 → 管理动作替换** 选择来源，开启替换总开关。
 
 [动作与替换设置](README.zh-CN.md#快速开始) · [动作事件](../shared/动作事件说明.zh-CN.md)

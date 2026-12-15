@@ -149,37 +149,38 @@ internal static class ActionExpressionFile
 
     internal static IReadOnlyDictionary<int, float> Load(ActionDefinition action, string packDirectory)
     {
-        if (!action.WriteFaceMorphs || action.ExpressionFile == "") return null;
-
-        string filename = action.ExpressionFile ?? "expression.json";
-        try
-        {
-            if (string.IsNullOrWhiteSpace(filename) || Path.IsPathRooted(filename) ||
-                filename != Path.GetFileName(filename) || filename is "." or "..")
-                throw new ArgumentException("expressionFile must name a file in the action directory");
-
-            string path = Path.Combine(packDirectory, filename);
-            if (action.ExpressionFile == null && !File.Exists(path)) return null;
-
-            using var document = JsonDocument.Parse(File.ReadAllText(path));
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-                throw new ArgumentException("An expression file must contain an object of BlendShape weights");
-
-            var weights = new Dictionary<int, float>();
-            foreach (var channel in document.RootElement.EnumerateObject())
-            {
-                if (!faceChannels.TryGetValue(channel.Name, out int index))
-                    throw new ArgumentException("Unknown or protected expression channel: " + channel.Name);
-                if (channel.Value.ValueKind != JsonValueKind.Number || !channel.Value.TryGetSingle(out float weight)
-                    || !float.IsFinite(weight) || weight < 0 || !weights.TryAdd(index, weight))
-                    throw new ArgumentException("Invalid or duplicate expression weight: " + channel.Name);
-            }
-            return weights;
-        }
+        try { return LoadStrict(action, packDirectory); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
         {
-            Plugin.LogSource?.LogWarning($"ACTION_EXPRESSION_REJECTED id={action.Id} file={filename} reason={error.Message}");
+            Plugin.LogSource?.LogWarning($"ACTION_EXPRESSION_REJECTED id={action.Id} file={action.ExpressionFile ?? "expression.json"} reason={error.Message}");
             return null;
         }
+    }
+
+    internal static IReadOnlyDictionary<int, float> LoadStrict(ActionDefinition action, string packDirectory)
+    {
+        if (!action.WriteFaceMorphs || action.ExpressionFile == "") return null;
+        string filename = action.ExpressionFile ?? "expression.json";
+        if (string.IsNullOrWhiteSpace(filename) || Path.IsPathRooted(filename) ||
+            filename != Path.GetFileName(filename) || filename is "." or "..")
+            throw new ArgumentException("expressionFile must name a file in the action directory");
+
+        string path = Path.Combine(packDirectory, filename);
+        if (action.ExpressionFile == null && !File.Exists(path)) return null;
+
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+            throw new ArgumentException("An expression file must contain an object of BlendShape weights");
+
+        var weights = new Dictionary<int, float>();
+        foreach (var channel in document.RootElement.EnumerateObject())
+        {
+            if (!faceChannels.TryGetValue(channel.Name, out int index))
+                throw new ArgumentException("Unknown or protected expression channel: " + channel.Name);
+            if (channel.Value.ValueKind != JsonValueKind.Number || !channel.Value.TryGetSingle(out float weight)
+                || !float.IsFinite(weight) || weight < 0 || !weights.TryAdd(index, weight))
+                throw new ArgumentException("Invalid or duplicate expression weight: " + channel.Name);
+        }
+        return weights;
     }
 }

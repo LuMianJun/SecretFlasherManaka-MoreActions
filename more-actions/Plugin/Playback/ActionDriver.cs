@@ -54,8 +54,10 @@ public sealed partial class ActionDriver : MonoBehaviour
         ActionSamplingRigPool.Prune();
         ActionAssets.Tick();
         ActionBundleImport.Tick();
+        ActionReload.Tick();
         var animator = PlayerController.Instance?.Pca?.Animator;
         NativeAnimationReplacements.Tick(animator);
+        NativeAnimationReplacements.CollectRetired();
         ActionTargetApi.Target = animator == null ? null : animator.gameObject;
         ActionTargetApi.IsReady = animator != null && animator.enabled && animator.isInitialized;
         if (Owner != null && Owner != PlayerController.Instance) { StopWithDiagnostics("driver update", "scene/player changed"); Owner = null; }

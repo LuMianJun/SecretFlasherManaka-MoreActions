@@ -15,6 +15,7 @@ internal static class NativeAnimationReplacements
     static readonly Dictionary<string,AnimationClip> cameraSourceNames=new(StringComparer.Ordinal);
     static readonly HashSet<string> originalNames=new(StringComparer.Ordinal);
     static readonly HashSet<string> controlledSlots=new(StringComparer.Ordinal);
+    static readonly Dictionary<IntPtr, AnimationClip> retired = new();
     static Animator animator;
     static RuntimeAnimatorController baseline;
     static AnimatorOverrideController owned;
@@ -23,6 +24,24 @@ internal static class NativeAnimationReplacements
     static float nextCheck,faultUntil;
 
     static bool Same(UnityEngine.Object a,UnityEngine.Object b)=>a==b;
+
+    // The settings UI can delay rebinding the native Animator until it closes.
+    // Keep its actual clip alive until the override owner relinquishes it.
+    internal static void Retire(AnimationClip clip)
+    {
+        if (clip == null) return;
+        if (cameraSource.ContainsKey(clip.Pointer)) retired[clip.Pointer] = clip;
+        else UnityEngine.Object.Destroy(clip);
+    }
+
+    internal static void CollectRetired()
+    {
+        foreach (var key in retired.Keys.Where(key => !cameraSource.ContainsKey(key)).ToArray())
+        {
+            if (retired[key] != null) UnityEngine.Object.Destroy(retired[key]);
+            retired.Remove(key);
+        }
+    }
     static bool Contains(RuntimeAnimatorController controller,AnimatorOverrideController target)
     {
         var seen=new HashSet<IntPtr>();
@@ -208,5 +227,6 @@ internal static class NativeAnimationReplacements
             else owned.hideFlags&=~HideFlags.DontUnloadUnusedAsset;
         }
         owned=null;baseline=null;animator=null;slots.Clear();originalNames.Clear();controlledSlots.Clear();cameraSource.Clear();cameraSourceNames.Clear();NativeCameraTrack.Release();applied=-1;catalog=-1;ready=-1;
+        CollectRetired();
     }
 }

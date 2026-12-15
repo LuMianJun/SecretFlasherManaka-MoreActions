@@ -24,6 +24,12 @@ internal static class MmdCameraPacks
     internal static void Register(string id, string directory, string json)
         => RegisterLoaded(id, Read(directory, json));
     internal static void RegisterLoaded(string id, CameraPack pack) { if (pack != null) packs.Add(id, pack); }
+    internal static void Remove(string id) => packs.Remove(id);
+    internal static void Replace(string id, CameraPack pack)
+    {
+        if (pack == null) packs.Remove(id);
+        else packs[id] = pack;
+    }
     internal static CameraPack Read(string directory, string json, Action<string> warning = null)
     {
         using var doc = JsonDocument.Parse(json);

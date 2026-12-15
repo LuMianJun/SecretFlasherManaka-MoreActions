@@ -26,7 +26,13 @@ Actions/
    └─ MyPose.bundle
 ```
 
-Restart after adding resources. Select new actions from the radial menu. Select clips with native animation names in **Manage animation replacements**.
+While the game is open, add the files and select **Settings → More Actions → Reload actions**. Select new actions from the radial menu. Select clips with native animation names in **Manage animation replacements**.
+
+### Reload actions
+
+Wait for the initial action load to finish, then select **Reload actions**. The plugin finds every added, changed, or removed pack before loading the affected files. Unchanged actions keep their cached assets. Actions that share a Unity bundle update together. Changing music, a camera, expressions, or lyrics also marks the relevant pack for reload.
+
+If validation fails, the previous action remains available. The settings page shows the results, and the BepInEx log gives the specific error. A playing action stops and restores the character pose if it is successfully replaced or removed. Radial shortcuts remain bound when the action ID stays the same.
 
 ### Play from the radial menu
 

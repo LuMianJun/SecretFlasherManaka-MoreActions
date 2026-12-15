@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>SFM.VmdProbe</AssemblyName>
+    <!-- ModOptions is intentionally linked privately into each plugin. -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
   </PropertyGroup>
   <Import Project="../../shared/PluginReferences.props" />
   <!-- Preserve the existing Harmony patch declaration order when adding files. -->

@@ -9,9 +9,34 @@ namespace SFM.Actions;
 
 internal static class ActionPackLoader
 {
-    sealed record Pack(string File, ActionDefinition Definition, string Bundle);
+    internal sealed record Pack(string File, ActionDefinition Definition, string Bundle);
 
-    internal static int Load(string directory, string providerId)
+    internal static bool IsExplicit(JsonElement root) => root.EnumerateObject().Any(p =>
+        p.Name.Equals("bundle", StringComparison.OrdinalIgnoreCase) ||
+        p.Name.Equals("clipAsset", StringComparison.OrdinalIgnoreCase));
+
+    internal static Pack Read(string directory, string file)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            throw new ArgumentException("Action configuration must be an object");
+        if (!IsExplicit(doc.RootElement))
+        {
+            ActionConfiguration.ValidateJson(doc.RootElement);
+            return null;
+        }
+        var definition = ActionConfiguration.ParseUnity(doc.RootElement, file);
+        bool Has(string name) => doc.RootElement.EnumerateObject().Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        string clip = UnityActionIdentity.ClipKey(definition.ClipAsset);
+        if (!Has("id")) definition.Id = UnityActionIdentity.ForClip(directory, Path.GetDirectoryName(file), clip);
+        if (!Has("displayName")) definition.DisplayName = clip;
+        var files = ActionDefinitionValidation.Validate(definition, Path.GetDirectoryName(file), null);
+        return new Pack(file, definition, files.Bundle);
+    }
+
+    internal static int Load(string directory, string providerId) => Load(directory, providerId, null);
+
+    internal static int Load(string directory, string providerId, Action<string, Pack[]> track)
     {
         if (!Directory.Exists(directory)) return 0;
         var packs = new List<Pack>();
@@ -19,26 +44,14 @@ internal static class ActionPackLoader
         {
             try
             {
-                string json = File.ReadAllText(file);
-                using var doc=JsonDocument.Parse(json);
-                if(doc.RootElement.ValueKind!=JsonValueKind.Object)throw new ArgumentException("Action configuration must be an object");
-                if(!doc.RootElement.EnumerateObject().Any(p=>p.Name.Equals("bundle",StringComparison.OrdinalIgnoreCase)||p.Name.Equals("clipAsset",StringComparison.OrdinalIgnoreCase)))
-                {
-                    ActionConfiguration.ValidateJson(doc.RootElement);
-                    continue;
-                }
-                var definition=ActionConfiguration.ParseUnity(doc.RootElement,file);
-                bool Has(string name)=>doc.RootElement.EnumerateObject().Any(p=>p.Name.Equals(name,StringComparison.OrdinalIgnoreCase));
-                string clip=UnityActionIdentity.ClipKey(definition.ClipAsset);
-                if(!Has("id"))definition.Id=UnityActionIdentity.ForClip(directory,Path.GetDirectoryName(file),clip);
-                if(!Has("displayName"))definition.DisplayName=clip;
-                var files=ActionDefinitionValidation.Validate(definition,Path.GetDirectoryName(file),null);
-                packs.Add(new Pack(file,definition,files.Bundle));
+                var pack = Read(directory, file);
+                if (pack != null) packs.Add(pack);
             }
             catch (Exception e) { Plugin.LogSource?.LogWarning("ACTION_PACK_REJECTED file=" + file + " reason=" + e.Message); }
         }
 
         var ikuOnly = FindIkuOnlyAssets(packs);
+        var registeredPacks = new List<Pack>();
         int count = 0;
         foreach (var pack in packs)
         {
@@ -66,9 +79,13 @@ internal static class ActionPackLoader
                     ActionRegistry.RegisterAlias(UnityActionIdentity.LegacyBundleId(Path.GetRelativePath(directory,registered.BundlePath),definition.ClipAsset),registered.Id);
                 }
                 count++;
+                registeredPacks.Add(pack);
             }
             catch (Exception e) { Plugin.LogSource?.LogWarning("ACTION_PACK_REJECTED file=" + file + " reason=" + e.Message); }
         }
+        if (track != null)
+            foreach (var group in registeredPacks.GroupBy(pack => pack.Bundle, StringComparer.OrdinalIgnoreCase))
+                track(group.Key, group.ToArray());
         return count;
     }
 

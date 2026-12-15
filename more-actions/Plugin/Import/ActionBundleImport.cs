@@ -13,6 +13,7 @@ namespace SFM.Actions;
 internal static class ActionBundleImport
 {
     static string root, provider;
+    static Action<string, string, ActionDefinition[], AnimationClip[]> track;
     static Task<string[]> discovery;
     static Queue<string> pending;
     static HashSet<string> singleBundleFolders;
@@ -26,13 +27,27 @@ internal static class ActionBundleImport
     static AssetBundleRequest loading;
     static readonly HashSet<AnimationClip> clips = new();
     static readonly HashSet<AnimationClip> rejectedClips = new();
+    static readonly List<ActionDefinition> currentDefinitions = new();
+    static readonly List<AnimationClip> currentClips = new();
     static int registered;
     static bool announced;
     internal static int Revision { get; private set; }
+    internal static bool IsReady => announced;
+
+    internal static void ReleaseClips(IEnumerable<AnimationClip> values)
+    {
+        foreach (var clip in values)
+            if (clips.Remove(clip) && clip != null) NativeAnimationReplacements.Retire(clip);
+    }
 
     internal static void Begin(string directory, string providerId)
+        => Begin(directory, providerId, null);
+
+    internal static void Begin(string directory, string providerId,
+        Action<string, string, ActionDefinition[], AnimationClip[]> onLoaded)
     {
         root = Path.GetFullPath(directory); provider = providerId;
+        track = onLoaded;
         discovery = Task.Run(() => Discover(root));
     }
 
@@ -120,6 +135,8 @@ internal static class ActionBundleImport
             clip.hideFlags = HideFlags.HideAndDontSave;
             ActionRegistry.RegisterRuntime(definition, source, directory, provider);
             clips.Add(clip);
+            currentDefinitions.Add(ActionRegistry.Get(definition.Id));
+            currentClips.Add(clip);
             registered++; Revision++;
             ActionRegistry.RegisterAlias(alias, definition.Id);
             Plugin.LogSource.LogInfo("ACTION_BUNDLE_CLIP_READY id=" + definition.Id + " clip=" + clip.name + " seconds=" + source.Duration + " humanoid=" + clip.isHumanMotion);
@@ -192,18 +209,21 @@ internal static class ActionBundleImport
             {
                 if (!opening.isDone) return;
                 bundle = opening.assetBundle; opening = null;
+                currentDefinitions.Clear(); currentClips.Clear();
                 if (bundle == null) throw new InvalidDataException("Bundle could not load; check duplicate internal bundle names");
                 overrideJson = UnityActionOverrides.Read(file, singleBundleFolders.Contains(Path.GetDirectoryName(file)));
                 var names = bundle.GetAllAssetNames().ToArray();
                 var reference = overrideJson == null ? null : ActionConfiguration.Parse(overrideJson).EffectiveIkuClipAsset;
                 ikuClip = ActionIkuAssets.Load(bundle, names, reference, file, out var ikuPath);
-                if (ikuClip != null) { ikuClip.hideFlags = HideFlags.HideAndDontSave; clips.Add(ikuClip); }
+                if (ikuClip != null) { ikuClip.hideFlags = HideFlags.HideAndDontSave; clips.Add(ikuClip); currentClips.Add(ikuClip); }
                 assets = new Queue<string>(names.Where(n => n != ikuPath && n.EndsWith(".anim", StringComparison.OrdinalIgnoreCase))
                     .OrderBy(n => n, StringComparer.Ordinal));
             }
             if (bundle != null)
             {
                 if (!FinishClips()) return;
+                if (currentDefinitions.Count != 0)
+                    track?.Invoke(file, overrideJson, currentDefinitions.ToArray(), currentClips.ToArray());
                 CloseBundle();
             }
             if (pending.Count > 0) { file = pending.Dequeue(); opening = AssetBundle.LoadFromFileAsync(file); return; }
@@ -225,15 +245,16 @@ internal static class ActionBundleImport
 
     internal static void Clear()
     {
-        discovery = null; pending = null; singleBundleFolders = null;
+        discovery = null; pending = null; singleBundleFolders = null; track = null;
         if (provider != null) ActionRegistry.UnregisterProvider(provider);
         try { CloseBundle(); }
         finally
         {
             if (opening != null && opening.isDone && opening.assetBundle != null) opening.assetBundle.Unload(true);
             opening = null;
-            foreach (var clip in clips) if (clip != null) UnityEngine.Object.Destroy(clip);
+            foreach (var clip in clips) if (clip != null) NativeAnimationReplacements.Retire(clip);
             clips.Clear(); registered = 0; announced = false; Revision++;
+            currentDefinitions.Clear(); currentClips.Clear();
         }
     }
 }
