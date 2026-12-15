@@ -46,6 +46,10 @@ If your mod supplies a dedicated IKU animation, set `hasIku: true` and retain `r
 - Set `ActionDefinition.RequiresSitting = true` for an action available when the player is idle in a native chair. Choose `BodyMask` independently. The default is `FullBody`. Select `UpperBody` to keep the native seated hips and legs.
 - `ActionPlaybackApi.Request(id)` requests playback of a registered action. `Stop()` stops playback managed by More Actions. Callers release their own sessions acquired through `TryBeginAction`.
 
+### Register an action with props
+
+This development build adds `ActionDefinition.PropTracks`, an empty `ActionPropTrackDefinition[]` by default. Before calling `ActionRegistry.Register`, set each track's `PrefabAsset` and optionally `ClipAsset`, `BonePath`, `ShowInBodyCamera` and `ShowInFaceCamera`. Assets come from the action's Unity bundle. Sources registered through `RegisterRuntime` manage their own props. [Prop track configuration](README.en.md#prop-tracks)
+
 ## Observe playback
 
 `ActionPlaybackApi.IsPlaying`, `CurrentActionId`, and `CurrentProviderId` describe playback managed by More Actions. `PlaybackChanged` reports starts and stops. `PoseApplied` reports the action ID and playback position in seconds after the final gameplay pose is applied. Read `PlaybackPositionSeconds` and `AudioPositionSeconds` from the same clock. Camera and subtitle providers can filter events by provider ID and unsubscribe when they finish.

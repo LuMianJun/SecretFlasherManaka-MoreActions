@@ -5,6 +5,15 @@ namespace SFM.Actions;
 
 public enum ActionBodyMask { FullBody, UpperBody, LowerBody }
 
+public sealed class ActionPropTrackDefinition
+{
+    public string PrefabAsset { get; set; }
+    public string ClipAsset { get; set; }
+    public string BonePath { get; set; }
+    public bool ShowInBodyCamera { get; set; }
+    public bool ShowInFaceCamera { get; set; }
+}
+
 public sealed class BreastSizeClips
 {
     public string SmallClip { get; set; }
@@ -46,6 +55,7 @@ public sealed class ActionDefinition
     public ActionBodyMask BodyMask { get; set; } = ActionBodyMask.FullBody;
     public string[] BonePaths { get; set; } = Array.Empty<string>();
     public ActionVariantsDefinition Variants { get; set; }
+    public ActionPropTrackDefinition[] PropTracks { get; set; } = Array.Empty<ActionPropTrackDefinition>();
     public string ExpressionFile { get; set; }
     public bool WriteFaceMorphs { get; set; } = true;
     public bool KeepGameExpressions { get; set; } = true;

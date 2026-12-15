@@ -2,6 +2,8 @@ using UnityEngine;
 namespace SFM.Actions;
 
 internal sealed record LoadedBreastSize(AnimationClip Small, AnimationClip Big, float SmallThreshold, float MiddleThreshold, float BigThreshold);
+internal sealed record LoadedPropTrack(GameObject Prefab, AnimationClip Clip, string BonePath,
+    bool Legacy, float Duration, bool ShowInBodyCamera, bool ShowInFaceCamera);
 
 internal sealed class LoadedAction
 {
@@ -10,6 +12,8 @@ internal sealed class LoadedAction
     internal AnimationClip[] AlternateClips { get; set; }
     internal LoadedBreastSize[] SizeBlends { get; set; }
     internal AnimationClip[] SizeClips { get; set; }
+    internal LoadedPropTrack[] PropTracks { get; set; }
+    internal UnityEngine.Object[] PropAssets { get; set; }
     internal AnimationClip IkuClip;
     internal AudioClip Audio;
     internal bool IsValid => Definition.RuntimeSource != null || Clip != null;

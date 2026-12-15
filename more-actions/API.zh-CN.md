@@ -46,6 +46,10 @@ if (session == null) return;
 - 把 `ActionDefinition.RequiresSitting` 设为 `true`，可注册仅在原版椅子上坐定后播放的动作。`BodyMask` 独立指定骨骼范围，默认 `FullBody`，需要保留原版坐姿下半身时选 `UpperBody`。
 - `ActionPlaybackApi.Request(id)` 请求播放已注册的动作。`Stop()` 停止由更多动作管理的播放。其他模组用 `TryBeginAction` 获得的会话由其调用方释放。
 
+### 注册带道具的动作
+
+本次新增的 `ActionDefinition.PropTracks` 接受 `ActionPropTrackDefinition[]`，默认为空数组。调用 `ActionRegistry.Register` 前设置 `PrefabAsset`，按需填写 `ClipAsset`、`BonePath`、`ShowInBodyCamera` 和 `ShowInFaceCamera`。资源来自该动作的 Unity Bundle。通过 `RegisterRuntime` 注册的来源需自行管理道具。[道具轨道配置](README.zh-CN.md#道具轨道)
+
 ## 读取播放进度
 
 `ActionPlaybackApi.IsPlaying`、`CurrentActionId` 和 `CurrentProviderId` 描述由更多动作管理的播放。`PlaybackChanged` 通知开始和结束。`PoseApplied` 在写入最终游戏姿势后触发，提供动作 ID 和播放秒数。此时可读取同一时钟下的 `PlaybackPositionSeconds` 和 `AudioPositionSeconds`。字幕或镜头可按来源筛选事件，结束时取消订阅。

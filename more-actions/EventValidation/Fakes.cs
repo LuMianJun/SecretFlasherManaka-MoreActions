@@ -66,6 +66,7 @@ namespace UnityEngine
     public sealed class Animator
     {
         public GameObject gameObject = new(); public bool enabled = true, isInitialized = true;
+        public Transform transform => gameObject.transform;
         public bool ActionLayerPresent=true,Transitioning;public string ActionState="Action.NoMotion";
         public float MotionSpeedScale { get; set; } = 1f;
         public float GetFloat(string name) => name == "MotionSpeedScale" ? MotionSpeedScale : 0f;
@@ -395,10 +396,21 @@ namespace SFM.Actions
     internal sealed class MotionFaceCamera { public bool Begin(ExposureUnnoticed2.Object3D.Player.Scripts.PlayerController owner) => owner != null; public void RefreshAfterPose() {} public void End() {} public bool ShouldDefer(ExposureUnnoticed2.Object3D.Camera.FaceCameraController camera) => true; }
     internal sealed class LoadedAction
     {
+        internal ActionPropTrackDefinition[] PropTracks => Definition?.PropTracks is { Length: > 0 } tracks ? tracks : null;
         public ActionDefinition Definition; public UnityEngine.AudioClip Audio; public UnityEngine.AnimationClip Clip; public float Duration = 1;
         public TestPose LastPose;public IActionPose NextPose;public Exception CreateError;public int Creates;
         public IActionPose CreatePose(UnityEngine.GameObject target)
         { Creates++;if(CreateError!=null)throw CreateError;return NextPose ?? (LastPose = new TestPose()); }
+    }
+    // Event fixtures do not supply Unity prefabs.
+    internal sealed class ActionPropPlayback : IDisposable
+    {
+        internal ActionPropPlayback(string id, ActionPropTrackDefinition[] tracks, UnityEngine.Transform actor)
+            => throw new NotSupportedException("Prop playback requires a Unity scene.");
+        internal void Apply(float seconds) => throw new NotSupportedException();
+        internal void UpdateAnchors() => throw new NotSupportedException();
+        internal void SyncCameraViews() => throw new NotSupportedException();
+        public void Dispose() { }
     }
     // Skeletal samples are a Unity boundary. Keep native IKU state/timing in the linked player.
     internal abstract class ActionPose : IActionPose
@@ -406,6 +418,7 @@ namespace SFM.Actions
         internal bool HasAlternateClips => false;
         internal bool UsesBlendTiming => false;
         internal double MotionTime(double elapsed) => elapsed;
+        internal float PropTime(double elapsed, float mainTime) => mainTime;
         internal string CycleClip(double playbackTime) => throw new NotSupportedException();
         internal abstract bool CanPlayIku { get; }
         internal abstract bool ApplyIku(float progress, float weight);

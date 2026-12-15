@@ -9,6 +9,7 @@
 ### 可以做什么
 
 - 导入 Unity 动画包，在原版转盘中播放新增动作，并记住各数字键对应的动作。
+- 给独立 Unity 动作添加[道具轨道](#道具轨道)，让道具跟随骨骼或留在动作起点，按需在身体和脸部小窗显示。
 - 原版时停技能开启时，可以照常从转盘播放自定义动作。
 - 按资源包批量替换原版动作，或为每个原动作单独选择来源。
 - 在游戏设置中调整动作音乐、表情叠加和镜头；安装 MMD 插件后还可播放 VMD。
@@ -226,6 +227,39 @@ Actions/
 
 修改后重启游戏。字段名忽略大小写，每个字段只写一次。加载器会报告未知或重复的顶层字段。字符串使用英文双引号，数字直接填写，开关使用 `true` 或 `false`。**下表按显式资源配置列出默认值；自动导入及同名精简配置的 loop 默认 true。**
 
+### 道具轨道
+
+在 `action.json` 里显式填写 `bundle` 和人物的 `clipAsset`。把人物片段、道具 Prefab、模型、材质和道具片段打进同一个 Bundle。每条 `propTracks` 创建一个实例。下例中的扇子跟随右手，扇骨的开合由 `FanMotion.anim` 控制，支架固定在动作起点。
+
+```json
+{
+  "bundle": "FanDance.bundle",
+  "clipAsset": "FanDanceBody",
+  "propTracks": [
+    {
+      "prefabAsset": "Fan.prefab",
+      "clipAsset": "FanMotion.anim",
+      "bonePath": "Armature/Hips/Spine/Chest/Shoulder_R/UpperArm_R/LowerArm_R/Hand_R",
+      "showInBodyCamera": true,
+      "showInFaceCamera": true
+    },
+    {
+      "prefabAsset": "Stand.prefab"
+    }
+  ]
+}
+```
+
+| 每条轨道的字段 | 默认值 | 用法 |
+| --- | --- | --- |
+| `prefabAsset` | 必填 | 填写包内唯一的资源名或完整路径。多条轨道可以共用一个 Prefab。 |
+| `clipAsset` | 省略 | 道具自己的非 Humanoid 片段。曲线路径以 Prefab 根节点为准。省略时保留模型的初始姿势。 |
+| `bonePath` | 省略 | 使用 `body-bones.json` 中的完整路径。道具跟随骨骼的位置和旋转，位移曲线按该骨骼的局部坐标制作。省略时以开播时角色的位置和朝向为基准。 |
+| `showInBodyCamera` | `false` | 为身体小窗显示该道具。 |
+| `showInFaceCamera` | `false` | 为脸部小窗显示该道具。可独立于镜头跟随选项 `followFaceCamera` 设置。 |
+
+道具随主动作暂停、变速和循环。道具片段较短时会停在末帧，直到主动作进入下一轮。停止或切换动作会清理道具实例和临时渲染层。两个小窗可显示 `MeshRenderer` 和 `SkinnedMeshRenderer`，开关关闭时沿用原图层的可见性。使用默认图层制作道具，便于分别控制两个小窗。
+
 ### action.json 结构预览
 
 按显式 Unity 动作包和 `nativeKind: "None"` 的默认值展示。以 `MyPose` 目录中的 `MyPose.bundle`、片段 `Pose` 为例，省略 `id` 和 `displayName` 时会生成下列值。省略 `expressionFile` 时自动查找同名表情文件。
@@ -256,6 +290,7 @@ Actions/
   },
   "bodyMask": "FullBody",
   "bonePaths": [],
+  "propTracks": [],
   "writeHipTranslation": true,
   "writeFaceMorphs": true,
   "keepGameExpressions": true,
@@ -293,6 +328,7 @@ Actions/
 | `description` | 空字符串 | 动作备注，不影响播放，当前不作为转盘说明展示。 |
 | `bundle` | 自动导入时省略；显式资源模式必填 | AssetBundle 文件路径，相对于本 JSON。扩展名不限；普通 .anim、FBX 不能直接使用。 |
 | `clipAsset` | 自动导入时省略；显式资源模式必填 | 包内 AnimationClip 资源名，可用可解析的短名称或完整包内路径，如 Pose、assets/animations/pose.anim。它不是磁盘路径。 |
+| `propTracks` | `[]` | 独立播放的显式 Unity 动作可配置多个[道具轨道](#道具轨道)。 |
 | `variants.ikuClipAsset` | 省略 | 当前 Unity 独立动作的 IKU 子片段。填同一个 AssetBundle 中的唯一片段名或完整包内路径。 |
 
 新包用 `variants.ikuClipAsset` 指定 IKU 子片段。旧包的顶层 `ikuClipAsset` 继续生效。嵌套字段省略或写空字符串时沿用顶层值，两处填写不同的非空引用时拒绝注册。

@@ -134,6 +134,11 @@ internal sealed class ActionPose : IActionPose, IActionFacePose, IActionBodyPose
 
     internal bool UsesBlendTiming => action.SizeBlends != null;
 
+    internal float PropTime(double sessionTime, float mainTime) =>
+        HasAlternateClips && !UsesBlendTiming
+            ? ClipTime(sessionTime, ActiveClip) / ActiveClip.length * action.Duration
+            : mainTime;
+
     // Keep a monotonic action clock in main-clip seconds. When size or speed
     // changes, only subsequent elapsed time advances at the new rate.
     internal double MotionTime(double sessionTime)

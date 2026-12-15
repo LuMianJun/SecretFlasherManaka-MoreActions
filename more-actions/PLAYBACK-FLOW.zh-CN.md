@@ -29,8 +29,10 @@ flowchart TD
     prepare --> clock["设置动作与配乐的共同起点"]
     clock --> native["原版更新玩家和 Animator"]
     native --> sample["更多动作在本帧末尾采样并写回姿势"]
-    sample --> motion["按动作配置应用走位与事件"]
-    motion --> notify["发出 PoseApplied，提供动作和音频进度"]
+    sample --> motion["应用根位移"]
+    motion --> props["更新道具锚点，采样道具片段并同步小窗"]
+    props --> events["派发动作事件"]
+    events --> notify["发出 PoseApplied，提供动作和音频进度"]
     notify --> effects["按最终姿势处理粒子，补跑已延后的镜头"]
 ```
 
@@ -41,6 +43,8 @@ flowchart TD
 坐姿动作起播时记下当前椅子。原版每次结算属性时，更多动作检查当前动作是否仍在这把椅子上播放。暂停或开菜单时跳过额外结算，停播、起身、换座或进入原版 IKU 时结束坐姿动作。
 
 如果 Unity 独立动作配置了 `variants.ikuClipAsset`（兼容顶层 `ikuClipAsset`），触发支持的原版站姿或普通蹲姿 IKU 后，主动作和配乐暂停。此时用原版动画的进度和混合权重采样专用片段；正常结束后从暂停点继续。
+
+独立 Unity 动作在首次采样时显示道具。主动作切入 IKU 子片段后，道具保持主动作的采样进度，已绑定的锚点继续跟随人物骨骼。停播、切换或重载当前动作时，播放器清理实例并释放两个小窗各自新增的图层位。[道具轨道配置](README.zh-CN.md#道具轨道)
 
 ## 外部会话怎么接
 

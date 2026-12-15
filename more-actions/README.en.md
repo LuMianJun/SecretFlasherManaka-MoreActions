@@ -9,6 +9,7 @@ Use Unity animation bundles to add radial-menu actions or replace native animati
 ### What you can do
 
 - Import Unity animation bundles, play new actions from the native radial menu, and save an action to each number-key slot.
+- Add [prop tracks](#prop-tracks) to standalone Unity actions. Props can follow bones or use the starting position, with separate visibility options for the body and face cameras.
 - Play custom actions from the radial menu while the game's Time Stop skill is active.
 - Apply replacement packs in bulk or choose a separate source for each native animation.
 - Adjust music, expression overlays, and camera options in game. Install MMD to play VMD motions.
@@ -228,6 +229,39 @@ Once bundle and clipAsset are specified, that bundle uses explicit configuration
 
 Restart after editing. Field names are case-insensitive. Write each field once. The importer reports unknown or duplicate top-level fields. Use double quotes for strings, numbers for numeric fields, and `true` or `false` for switches. **The tables below describe explicit-resource defaults; automatic import and matching minimal configurations default loop to true.**
 
+### Prop tracks
+
+Set `bundle` and the character's `clipAsset` in `action.json`. Include the character clip, prop prefabs, models, materials and prop clips in the same bundle. Each entry in `propTracks` creates one instance. In this example the right hand carries the fan, `FanMotion.anim` opens its ribs, and the stand stays at the starting position.
+
+```json
+{
+  "bundle": "FanDance.bundle",
+  "clipAsset": "FanDanceBody",
+  "propTracks": [
+    {
+      "prefabAsset": "Fan.prefab",
+      "clipAsset": "FanMotion.anim",
+      "bonePath": "Armature/Hips/Spine/Chest/Shoulder_R/UpperArm_R/LowerArm_R/Hand_R",
+      "showInBodyCamera": true,
+      "showInFaceCamera": true
+    },
+    {
+      "prefabAsset": "Stand.prefab"
+    }
+  ]
+}
+```
+
+| Track field | Default | Usage |
+| --- | --- | --- |
+| `prefabAsset` | Required | Unique asset name or full path in the bundle. Multiple tracks can share a prefab. |
+| `clipAsset` | Omitted | Optional non-Humanoid animation clip with curves relative to the prefab root. Omit it for a static pose. |
+| `bonePath` | Omitted | Full path from `body-bones.json`. The prop follows the bone's position and rotation. Author offsets in that local frame. Omitting the field anchors the prop to the character's position and orientation at playback start. |
+| `showInBodyCamera` | `false` | Include the prop in the body camera. |
+| `showInFaceCamera` | `false` | Include the prop in the face camera, independently of the `followFaceCamera` tracking option. |
+
+Props share the action's pause, speed and loop timing. A shorter clip holds its final pose until the next action cycle. Stopping or switching actions releases the instances and temporary camera layers. The inset cameras support MeshRenderer and SkinnedMeshRenderer. With either switch off, normal layer visibility applies. Author props on the Default layer for separate control of the two insets.
+
 ### action.json structure
 
 Defaults are shown for an explicit Unity manifest with `nativeKind` set to `"None"`. The example uses clip `Pose` in `MyPose/MyPose.bundle`. Omitting `id` and `displayName` generates the values shown. Omit `expressionFile` to discover the default file if present.
@@ -258,6 +292,7 @@ Defaults are shown for an explicit Unity manifest with `nativeKind` set to `"Non
   },
   "bodyMask": "FullBody",
   "bonePaths": [],
+  "propTracks": [],
   "writeHipTranslation": true,
   "writeFaceMorphs": true,
   "keepGameExpressions": true,
@@ -295,6 +330,7 @@ Defaults are shown for an explicit Unity manifest with `nativeKind` set to `"Non
 | `description` | Empty string | Action note with no effect on playback; currently not displayed as a radial-menu description. |
 | `bundle` | Omitted for automatic import; required in explicit mode | AssetBundle path relative to this JSON. Any extension is accepted; ordinary .anim and FBX files cannot be used directly. |
 | `clipAsset` | Omitted for automatic import; required in explicit mode | AnimationClip asset name within the bundle: a resolvable short name or full asset path, such as Pose or assets/animations/pose.anim. Not a filesystem path. |
+| `propTracks` | `[]` | A standalone Unity action with an explicit manifest can include multiple [prop tracks](#prop-tracks). |
 | `variants.ikuClipAsset` | Omitted | IKU clip for the current standalone Unity action. Use a unique clip name or a full asset path within the same AssetBundle. |
 
 Use `variants.ikuClipAsset` in new packs. The top-level `ikuClipAsset` still works for existing packs. An omitted or empty nested value uses the top-level value. Conflicting nonempty references reject the action.

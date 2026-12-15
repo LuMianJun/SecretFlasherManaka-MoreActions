@@ -128,14 +128,14 @@ public static class Boundary
 }
 namespace UnityEngine
 {
-    public class Object { public bool Destroyed; public static void Destroy(Object value){Boundary.UnityCall();value.Destroyed=true;} }
-    public sealed class GameObject {}
+    public class Object { public bool Destroyed; public HideFlags hideFlags; public static void Destroy(Object value){Boundary.UnityCall();value.Destroyed=true;} }
+    public sealed class GameObject : Object {}
     public struct Vector3 { public float x,y,z; }
-    public enum HideFlags { HideAndDontSave }
+    public enum HideFlags { DontUnloadUnusedAsset = 32, HideAndDontSave = 61 }
     public enum AudioDataLoadState { Loaded,Loading,Failed,Unloaded }
     public sealed class AudioClip : Object
     {
-        public string name; public float[] Data; public int Channels,MaxTransfer; public float length; public HideFlags hideFlags; public AudioDataLoadState loadState=AudioDataLoadState.Loaded;
+        public string name; public float[] Data; public int Channels,MaxTransfer; public float length; public AudioDataLoadState loadState=AudioDataLoadState.Loaded;
         public int samples => Data.Length / Channels;
         public int channels => Channels;
         public int frequency;
@@ -143,7 +143,7 @@ namespace UnityEngine
         public bool SetData(float[] data,int frameOffset){Boundary.UnityCall();MaxTransfer=Math.Max(MaxTransfer,data.Length);Array.Copy(data,0,Data,frameOffset*Channels,data.Length);return true;}
         public bool LoadAudioData()=>true;
     }
-    public sealed class AnimationClip : Object { public float length=1; public HideFlags hideFlags;public bool isHumanMotion,legacy; }
+    public sealed class AnimationClip : Object { public string name; public float length=1; public bool isHumanMotion,legacy; }
     public sealed class AssetBundle
     {
         public static AssetBundle LoadFromFile(string path){Boundary.UnityCall();return new();}
@@ -159,7 +159,23 @@ namespace SFM.Actions
     }
     public sealed class BreastSizeClips { public string SmallClip,BigClip; public float[] Thresholds {get;set;} }
     public sealed class ActionVariantsDefinition { public Dictionary<string,BreastSizeClips> BreastSize {get;set;} = new(); public string[] AlternateClips {get;set;} = []; }
-    public sealed class ActionDefinition {public string Id,AudioFile,AudioPath,AudioAsset="",BundlePath="",ClipAsset="",ResolvedIkuClipAsset;public IActionSource RuntimeSource;public ActionVariantsDefinition Variants;}
+    internal static class PropClipMetadata
+    {
+        internal static (bool Human, bool Legacy, float Duration) Read(AnimationClip clip) =>
+            (clip.isHumanMotion, clip.legacy, clip.length);
+    }
+    public sealed class ActionPropTrackDefinition
+    {
+        public string PrefabAsset, ClipAsset, BonePath;
+        public bool ShowInBodyCamera, ShowInFaceCamera;
+    }
+    public sealed class ActionDefinition
+    {
+        public string Id, AudioFile, AudioPath, AudioAsset = "", BundlePath = "", ClipAsset = "", ResolvedIkuClipAsset;
+        public IActionSource RuntimeSource;
+        public ActionVariantsDefinition Variants;
+        public ActionPropTrackDefinition[] PropTracks = [];
+    }
     public static class ActionRegistry
     {
         static ActionDefinition[] items=[];public static int Revision;

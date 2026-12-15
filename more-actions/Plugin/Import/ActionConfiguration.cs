@@ -10,7 +10,7 @@ public static class ActionConfiguration
     static readonly JsonSerializerOptions options = CreateOptions();
     static readonly HashSet<string> unityFields = new(StringComparer.OrdinalIgnoreCase)
     {
-        "id", "displayName", "description", "bundle", "clipAsset", "ikuClipAsset", "variants",
+        "id", "displayName", "description", "bundle", "clipAsset", "ikuClipAsset", "variants", "propTracks",
         "audioFile", "audioAsset", "audioDelaySeconds", "volume", "loop", "stateSpeed", "useMotionSpeedScale", "requirements",
         "requiresStanding", "requiresSitting", "requiresHands", "requiresFrontExposure",
         "bodyMask", "bonePaths", "writeHipTranslation", "writeFaceMorphs", "keepGameExpressions",

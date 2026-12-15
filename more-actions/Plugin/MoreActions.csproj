@@ -108,6 +108,9 @@
     <Compile Include="Import/ActionReloadFiles.cs" />
     <Compile Include="Import/ActionReload.cs" />
     <Compile Include="Import/UnityActionReload.cs" />
+    <Compile Include="Playback/ActionPropPlayback.cs" />
+    <Compile Include="Playback/ActionPropCameraViews.cs" />
+    <Compile Include="Import/PropClipMetadata.cs" />
     <Compile Include="../../shared/ModOptions.cs" Link="ModOptions.cs" />
   </ItemGroup>
   <ItemGroup>

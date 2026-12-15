@@ -13,6 +13,19 @@ internal static class ActionDefinitionValidation
         if (string.IsNullOrWhiteSpace(definition.Id) || definition.Id.Any(c => char.IsControl(c) || c == ',')) throw new ArgumentException("Action ID cannot be empty or contain control characters or commas");
         if (string.IsNullOrWhiteSpace(definition.DisplayName) || (source == null && (string.IsNullOrWhiteSpace(definition.Bundle) || string.IsNullOrWhiteSpace(definition.ClipAsset)))) throw new ArgumentException("Action requires a label and a clip or runtime source");
         if (source != null && (!string.IsNullOrEmpty(definition.Bundle) || !string.IsNullOrEmpty(definition.ClipAsset) || !string.IsNullOrEmpty(definition.AudioAsset))) throw new ArgumentException("Runtime sources use AudioFile; bundle assets must be empty");
+        if (definition.PropTracks == null)
+            throw new ArgumentException("propTracks must be an array");
+        if (definition.PropTracks.Length > 0 && source != null)
+            throw new ArgumentException("propTracks requires an explicit Unity action bundle");
+        foreach (var track in definition.PropTracks)
+        {
+            if (track == null || string.IsNullOrWhiteSpace(track.PrefabAsset))
+                throw new ArgumentException("Each prop track requires prefabAsset");
+            if (track.ClipAsset != null && string.IsNullOrWhiteSpace(track.ClipAsset))
+                throw new ArgumentException("propTracks.clipAsset must be an asset name when supplied");
+            if (track.BonePath != null && !MotionRig.IsSupportedPath(track.BonePath))
+                throw new ArgumentException("Unknown propTracks.bonePath: " + track.BonePath);
+        }
         if (!string.IsNullOrEmpty(definition.AudioAsset) && !string.IsNullOrEmpty(definition.AudioFile)) throw new ArgumentException("Choose AudioAsset or AudioFile");
         if (!Enum.IsDefined(typeof(ActionBodyMask), definition.BodyMask) || !double.IsFinite(definition.AudioDelaySeconds) || definition.AudioDelaySeconds < 0 || !float.IsFinite(definition.Volume) || definition.Volume < 0 || definition.Volume > 1) throw new ArgumentException("Invalid mask or audio settings");
         if (!float.IsFinite(definition.StateSpeed) || definition.StateSpeed <= 0f)

@@ -274,7 +274,12 @@ public sealed partial class ActionDriver : MonoBehaviour
         {
             if (!((ActionPose)session.Pose).ApplyIku(progress, weight))
                 StopWithDiagnostics("IKU pose", "IKU pose unavailable");
-            else playerParticles.AfterPose(ParticlePlayer);
+            else
+            {
+                session.Props?.UpdateAnchors();
+                session.Props?.SyncCameraViews();
+                playerParticles.AfterPose(ParticlePlayer);
+            }
             return true;
         }
         if (status == NativeIkuPlayback.Status.Interrupted)
@@ -505,6 +510,8 @@ public sealed partial class ActionDriver : MonoBehaviour
                 message => Plugin.LogSource.LogWarning("id=" + id + " " + message));
             var poseTimer = System.Diagnostics.Stopwatch.StartNew();
             session.Pose = loaded.CreatePose(Owner.Pca.Animator.gameObject);
+            if (loaded.PropTracks != null)
+                session.Props = new ActionPropPlayback(id, loaded.PropTracks, Owner.Pca.Animator.transform);
             if (!definition.RequiresSitting && session.Pose is IActionRootMotionPose moving && moving.HasRootMotion)
                 session.RootMotion = new ActionRootMotion(Owner.Pca.CharacterController, Owner.transform, () => session.Revision == revision && Playing);
             session.SeatedChair = definition.RequiresSitting ? NativeSeatedChair(Owner.Pca.PlayerState) : null;
@@ -595,6 +602,12 @@ public sealed partial class ActionDriver : MonoBehaviour
             ActionPlaybackApi.SetRootCycleOffset(new Vector3((float)(cycle.x * loops), 0, (float)(cycle.z * loops)));
         }
         if (revision != session.Revision || !Playing) return;
+        if (session.Props != null)
+        {
+            float propTime = clipPose?.PropTime(motionElapsed, poseTime) ?? poseTime;
+            try { session.Props.Apply(propTime); }
+            catch (Exception error) { StopWithDiagnostics("prop tracks", error.Message); return; }
+        }
         if (!session.Clock.Paused) session.Events.Advance(eventTime);
         // A native callback may have stopped this playback or changed state.
         if (revision != session.Revision || !Playing) return;
@@ -669,12 +682,15 @@ public sealed partial class ActionDriver : MonoBehaviour
         }
         requests.Clear(); requestRevision++; AbandonNativeExit(reason);
         var previous = session.Action; var previousPose = session.Pose; var previousEvents = session.Events; var previousRoot = session.RootMotion;
+        var previousProps = session.Props;
         try
         {
             try { if (session.Audio != null) session.Audio.Stop(); } catch (Exception e) { Plugin.LogSource.LogWarning("ACTION_AUDIO_END_FAILED " + e.Message); }
             session.Clock.Stop();
             try { previousEvents?.Close(completed); } catch (Exception e) { Plugin.LogSource.LogWarning("ACTION_EVENT_END_FAILED " + e.Message); }
             session.Action = null; session.Pose = null; session.Iku = null; session.Events = null; session.RootMotion = null; session.SeatedChair = null; session.Revision++;
+            session.Props = null;
+            try { previousProps?.Dispose(); } catch (Exception e) { Plugin.LogSource.LogWarning("ACTION_PROPS_END_FAILED " + e.Message); }
             try { previousPose?.Dispose(); } catch (Exception e) { Plugin.LogSource.LogWarning("ACTION_POSE_END_FAILED " + e.Message); }
             try { session.FaceCamera.End(); } catch (Exception e) { Plugin.LogSource.LogWarning("ACTION_CAMERA_END_FAILED " + e.Message); }
             if (previous != null)

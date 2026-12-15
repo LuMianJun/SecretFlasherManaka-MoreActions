@@ -35,6 +35,7 @@ internal sealed class StagedActionPack
             if (value == null) continue;
             var clip = value.TryCast<AnimationClip>();
             if (clip != null) NativeAnimationReplacements.Retire(clip);
+            else if (value is GameObject) ActionAssets.ReleasePropAsset(value);
             else Asset.Destroy(value);
         }
         assets.Clear();

@@ -35,6 +35,8 @@ internal static class ActionAssets
                 if (Assets.SizeClips != null)
                     foreach (var clip in Assets.SizeClips) NativeAnimationReplacements.Retire(clip);
                 if (Assets.IkuClip != null) NativeAnimationReplacements.Retire(Assets.IkuClip);
+                if (Assets.PropAssets != null)
+                    foreach (var asset in Assets.PropAssets) ReleasePropAsset(asset);
             }
             Assets = null;
         }
@@ -43,6 +45,15 @@ internal static class ActionAssets
     static int revision = -1;
     internal static int ReadyRevision { get; private set; }
     static string requested;
+
+    internal static void ReleasePropAsset(UnityEngine.Object asset)
+    {
+        if (asset == null) return;
+        if (asset is GameObject)
+            asset.hideFlags &= ~HideFlags.DontUnloadUnusedAsset;
+        else
+            UnityEngine.Object.Destroy(asset);
+    }
     internal static bool IsReadyForReload
     {
         get
@@ -149,6 +160,8 @@ internal static class ActionAssets
         AssetBundle bundle = shared; AnimationClip clip = null; AnimationClip iku = null; AudioClip audio = null;
         var alternatives = new List<AnimationClip>();
         var sizeClips = new Dictionary<string, AnimationClip>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, UnityEngine.Object> propAssets = null;
+        LoadedPropTrack[] propTracks = null;
         LoadedBreastSize[] sizeBlends = null;
         T Load<T>(string asset) where T : UnityEngine.Object
         {
@@ -219,6 +232,51 @@ internal static class ActionAssets
                     if (iku != null) { retain?.Invoke(iku); iku.hideFlags = HideFlags.HideAndDontSave; }
                     else if (shared != null) throw new InvalidOperationException("IKU clip could not be loaded");
                 }
+                if (definition.PropTracks.Length > 0)
+                {
+                    propAssets = new Dictionary<string, UnityEngine.Object>(StringComparer.OrdinalIgnoreCase);
+                    var names = bundle.GetAllAssetNames();
+                    T LoadProp<T>(string reference) where T : UnityEngine.Object
+                    {
+                        var matches = names.Where(path => ActionIkuAssets.Matches(path, reference)).ToArray();
+                        if (matches.Length != 1)
+                            throw new ArgumentException("Missing or ambiguous prop asset: " + reference);
+                        if (!propAssets.TryGetValue(matches[0], out var asset))
+                        {
+                            asset = Load<T>(matches[0]);
+                            if (asset is AnimationClip animation &&
+                                (animation == clip || animation == iku || alternatives.Contains(animation) || sizeClips.ContainsValue(animation)))
+                                throw new ArgumentException("A prop clip must be separate from the body clips: " + reference);
+                            if (asset != null)
+                            {
+                                // Unity cannot see these references in the BepInEx
+                                // host when it collects unused assets on scene load.
+                                propAssets.Add(matches[0], asset);
+                                asset.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+                            }
+                        }
+                        if (asset is T typed && typed != null) return typed;
+                        throw new ArgumentException("Invalid prop asset type: " + reference);
+                    }
+                    propTracks = new LoadedPropTrack[definition.PropTracks.Length];
+                    for (int i = 0; i < propTracks.Length; i++)
+                    {
+                        var track = definition.PropTracks[i];
+                        var prefab = LoadProp<GameObject>(track.PrefabAsset);
+                        var motion = track.ClipAsset == null ? null : LoadProp<AnimationClip>(track.ClipAsset);
+                        var metadata = motion == null ? default : PropClipMetadata.Read(motion);
+                        if (motion != null)
+                        {
+                            string details = FormattableString.Invariant(
+                                $"asset={track.ClipAsset} clip={motion.name} seconds={metadata.Duration:R} human={metadata.Human} legacy={metadata.Legacy}");
+                            if (metadata.Human || !float.IsFinite(metadata.Duration) || metadata.Duration <= 0)
+                                throw new ArgumentException("Invalid prop clip: " + details);
+                            Plugin.LogSource.LogInfo("ACTION_PROP_CLIP_READY id=" + definition.Id + " " + details);
+                        }
+                        propTracks[i] = new LoadedPropTrack(prefab, motion, track.BonePath,
+                            metadata.Legacy, metadata.Duration, track.ShowInBodyCamera, track.ShowInFaceCamera);
+                    }
+                }
             }
             if (!string.IsNullOrEmpty(definition.AudioAsset))
             {
@@ -230,7 +288,8 @@ internal static class ActionAssets
             if (clip != null) clip.hideFlags = HideFlags.HideAndDontSave;
             if (audio != null) audio.hideFlags = HideFlags.HideAndDontSave;
             return new LoadedAction { Definition = definition, Clip = clip, IkuClip = iku, Audio = audio,
-                SizeBlends = sizeBlends, SizeClips = sizeClips.Values.ToArray(),
+                SizeBlends = sizeBlends, SizeClips = sizeClips.Values.ToArray(), PropTracks = propTracks,
+                PropAssets = propAssets?.Values.ToArray(),
                 AlternateClips = alternatives.Count == 0 ? null : alternatives.ToArray() };
         }
         catch
@@ -241,6 +300,8 @@ internal static class ActionAssets
             if (iku != null) UnityEngine.Object.Destroy(iku);
             foreach (var child in sizeClips.Values) UnityEngine.Object.Destroy(child);
             foreach (var alternate in alternatives) UnityEngine.Object.Destroy(alternate);
+            if (propAssets != null)
+                foreach (var asset in propAssets.Values) ReleasePropAsset(asset);
             throw;
         }
         finally { if (bundle != null && shared == null) bundle.Unload(false); }
