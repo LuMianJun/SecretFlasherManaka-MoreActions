@@ -11,13 +11,13 @@ Custom actions, Unity animation bundle import, MMD playback, and optional NPC sp
 
 | Plugin | Version | Purpose |
 | --- | --- | --- |
-| More Actions | 1.8.0 | Radial-menu playback, Unity animation bundle import, native animation replacements, and in-game settings. |
-| MMD | 1.6.0 | Direct VMD playback with separate expressions, lips, music, camera tracks, and timed lyrics. Requires More Actions. |
+| More Actions | 1.9.0 | Radial-menu playback, Unity animation bundle import, native animation replacements, and in-game settings. |
+| MMD | 1.7.0 | Direct VMD playback with separate expressions, lips, music, camera tracks, and timed lyrics. Requires More Actions. |
 | NPC Spectators | 1.0.1 | Lets eligible ordinary pedestrians approach and watch. Can be used independently. |
 
 Separate expression and lip files require MMD 1.4.0 or later.
 
-Install **More Actions + MMD** for MMD playback. Add NPC Spectators if you want an audience. Public packages contain plugins and documentation; supply your own game assemblies, motions, models, cameras, and music, and follow their authors' terms.
+Install **More Actions + MMD** for MMD playback. Add NPC Spectators if you want an audience. Follow the authors’ terms when adding motions, models, cameras or music.
 
 ## Installation
 
@@ -25,8 +25,8 @@ Install BepInEx 6 IL2CPP and exit the game. Merge the archive's `BepInEx` folder
 
 ## Guides
 
-- [More Actions](more-actions/README.en.md) for included actions, seated playback, Unity bundle import, and replacements.
-- [MMD](mmd/README.en.md) for playing `Toca Toca` and importing VMD motion packs.
+- [More Actions](more-actions/README.en.md) for custom actions, seated playback, Unity bundle import, and replacements.
+- [MMD](mmd/README.en.md) for playing VMD motions and importing VMD motion packs.
 - [NPC Spectators](npc-spectators/README.en.md) for manual gathering and action triggers.
 - [External API](more-actions/API.en.md) · [Action events, Chinese](shared/动作事件说明.zh-CN.md)
 

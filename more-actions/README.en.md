@@ -37,7 +37,7 @@ If validation fails, the previous action remains available. The settings page sh
 
 ### Play from the radial menu
 
-Start with the included `CatPose` or `V-sign` action. To try the seated pack, sit in a native chair and open the common radial menu.
+Select an imported action. To play an installed seated action, sit in a native chair and open the common radial menu.
 
 1. Enter a scene, stand up, and stop moving.
 2. Hold any number key from **1–8** to open its native radial menu.
@@ -115,7 +115,7 @@ The player reads `expression.json` in the action folder automatically. To use a 
 
 ### Replace native animations
 
-1. Add animation bundles, restart the game, and open **Settings → More Actions → Manage animation replacements**.
+1. Add animation bundles, select **Reload actions**, and open **Settings → More Actions → Manage animation replacements**.
 2. Choose a view: select items or apply a whole pack in **By pack**, or choose sources per native animation in **By animation**.
 3. Turn on **Enable replacements**.
 4. Close settings and return to standing idle to apply the selections. Trigger the animation through its normal game controls afterward.
@@ -156,7 +156,7 @@ Expression overlay preserves the character's customized face shape and returns e
 
 Use subdirectories to keep packs separate. Files with the same name in different directories import independently. If a clip fails to load or register, for example because its action ID is already in use, the importer logs the clip and continues with the remaining clips in the bundle. If the bundle itself cannot be opened, the importer moves on to the next bundle. Unknown top-level Unity configuration fields produce an `ACTION_PACK_UNKNOWN_FIELD` warning and import continues. Known fields still undergo type, value, and duplicate checks.
 
-Place Unity AssetBundles containing AnimationClip (.anim) assets in the action directory and restart to import their clips automatically. Animation bundles supplied for AnimReplacer are compatible. Bundled controllers and OverrideController templates are not imported; only the animation bundles are needed. The original AnimReplacer DLL and hotkey configuration are optional. Ordinary `.anim` or FBX files must first be bundled for the game's skeleton.
+Place Unity AssetBundles containing AnimationClip (.anim) assets in the action directory and select **Reload actions** to import their clips. Animation bundles supplied for AnimReplacer are compatible. Bundled controllers and OverrideController templates are not imported; only the animation bundles are needed. The original AnimReplacer DLL and hotkey configuration are optional. Ordinary `.anim` or FBX files must first be bundled for the game's skeleton.
 
 Humanoid animations play through the game character's Avatar. Generic animations match game bone paths. Skeletons, expressions, and animation events each have compatibility requirements; successful import still requires checking the resulting playback.
 
@@ -227,7 +227,7 @@ Inside MyPack, omitting id produces MyPack/Pose and omitting displayName display
 
 Once bundle and clipAsset are specified, that bundle uses explicit configuration. Create one configuration per desired clip and keep their IDs unique.
 
-Restart after editing. Field names are case-insensitive. Write each field once. The importer reports unknown or duplicate top-level fields. Use double quotes for strings, numbers for numeric fields, and `true` or `false` for switches. **The tables below describe explicit-resource defaults; automatic import and matching minimal configurations default loop to true.**
+Select **Reload actions** after editing. Field names are case-insensitive. Write each field once. The importer reports unknown or duplicate top-level fields. Use double quotes for strings, numbers for numeric fields, and `true` or `false` for switches. **The tables below describe explicit-resource defaults; automatic import and matching minimal configurations default loop to true.**
 
 ### Prop tracks
 
@@ -557,7 +557,7 @@ V-sign permits urination when the bladder contains liquid and counts toward pose
 }
 ```
 
-The included CatPose and V-sign bundles already have `catpose.action.json` and `v-sign.action.json`. Merge edits into the existing files to keep other settings such as CatPose’s IKU clip.
+If CatPose and V-sign already have `catpose.action.json` and `v-sign.action.json`, merge edits into the existing files to keep other settings such as CatPose’s IKU clip.
 
 ### Settings by playback mode
 
@@ -574,7 +574,7 @@ The included CatPose and V-sign bundles already have `catpose.action.json` and `
 
 ### Plugin configuration defaults
 
-The action root is specified by `[Actions] Directory` in `BepInEx/config/local.sfm.moreactions.cfg`, relative to the More Actions DLL. Restart after changing the directory, resources, or JSON.
+The action root is specified by `[Actions] Directory` in `BepInEx/config/local.sfm.moreactions.cfg`, relative to the More Actions DLL. Restart after changing the search root. Select **Reload actions** after editing resources or JSON.
 
 Global settings are in BepInEx/config/local.sfm.moreactions.cfg; action JSON stores per-action settings. Common global options are also available in game.
 
@@ -590,11 +590,11 @@ Global settings are in BepInEx/config/local.sfm.moreactions.cfg; action JSON sto
 
 ### Troubleshooting
 
-- **Action missing:** check paths, JSON, asset names, or duplicate IDs, then restart. Replacement resources appear only in the manager.
+- **Action missing:** check paths, JSON, asset names, or duplicate IDs, then select **Reload actions**. Replacement resources appear only in the manager.
 - **Replacement not applied immediately:** close menus, exit the current action, stand up, and wait for native standing idle.
 - **Loop configuration fails:** check for configured audio. Muted audio still prevents looping.
 - **Hands do not meet or feet miss the floor:** skeleton proportions may differ; precise contact is not automatically adapted.
-- **Attributes do not change:** restart after JSON edits, check which bundle the configuration applies to and which fields are supported, and inspect resolved values in `ACTION_STATS`. Native replacements use native attribute calculations.
+- **Attributes do not change:** select **Reload actions** after JSON edits, check which bundle the configuration applies to and which fields are supported, and inspect resolved values in `ACTION_STATS`. Native replacements use native attribute calculations.
 - **Urination or pose missions do not work:** urination requires liquid in the bladder and permission from the game. Pose missions require poseMission plus native exposure and mission-area conditions.
 - **Playback ends early:** native climax conditions or stamina exhaustion stop custom playback. Some actions may also stop early at certain shopping-mall locations, a known issue.
 

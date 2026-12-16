@@ -12,7 +12,7 @@ Install BepInEx 6 IL2CPP and exit the game. Extract the archive into the folder 
 
 ### Add a motion
 
-The included `Toca Toca` motion is ready to play from the radial menu. Use the steps below to add your own motions.
+Play installed motions from the radial menu. Follow these steps to add new ones.
 
 1. Open `BepInEx/plugins/SFMVmdProbe/Motions`.
 2. Create a folder. Its name becomes the action's in-game display name.

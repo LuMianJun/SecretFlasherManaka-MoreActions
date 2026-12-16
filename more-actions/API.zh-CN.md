@@ -48,7 +48,7 @@ if (session == null) return;
 
 ### 注册带道具的动作
 
-本次新增的 `ActionDefinition.PropTracks` 接受 `ActionPropTrackDefinition[]`，默认为空数组。调用 `ActionRegistry.Register` 前设置 `PrefabAsset`，按需填写 `ClipAsset`、`BonePath`、`ShowInBodyCamera` 和 `ShowInFaceCamera`。资源来自该动作的 Unity Bundle。通过 `RegisterRuntime` 注册的来源需自行管理道具。[道具轨道配置](README.zh-CN.md#道具轨道)
+更多动作 1.9.0 新增的 `ActionDefinition.PropTracks` 接受 `ActionPropTrackDefinition[]`，默认为空数组。调用 `ActionRegistry.Register` 前设置 `PrefabAsset`，按需填写 `ClipAsset`、`BonePath`、`ShowInBodyCamera` 和 `ShowInFaceCamera`。资源来自该动作的 Unity Bundle。通过 `RegisterRuntime` 注册的来源需自行管理道具。[道具轨道配置](README.zh-CN.md#道具轨道)
 
 ## 读取播放进度
 
@@ -57,8 +57,9 @@ if (session == null) return;
 ## 版本说明
 
 - **已发布的 1.7.0** 提供上面示例中的 `TryBeginAction`。外部会话可读取 `ecstasyPerSecond`，也可以用 `nativeKind` 取得预设速率。
-- **1.7.1** 保留旧重载，并新增接收 `ExternalActionOptions` 和 `ExternalActionProfile[]` 的重载。调用新重载的模组应将最低依赖版本设为 `1.7.1`。自行车用它在一次骑行里分别管理踩踏和座椅使用的属性。
+- **1.7.1** 保留旧重载，并新增接收 `ExternalActionOptions` 和 `ExternalActionProfile[]` 的重载。自行车用它在一次骑行里分别管理踩踏和座椅使用的属性。
 - **1.8.0** 支持注册原版椅子上的坐姿动作。外部会话只读取自身支持的配置字段，调用方可以在同一份 `action.json` 保留自有配置。
+- **1.9.0** 支持为独立 Unity 动作注册多条道具轨道。动作包重新加载后，如需缓存动作定义，请监听 `ActionRegistry.Changed` 并按 ID 重新查询。
 
 ### 1.7.1 分组会话参数速查
 
