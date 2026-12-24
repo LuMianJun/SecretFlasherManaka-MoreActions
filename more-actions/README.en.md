@@ -58,7 +58,11 @@ Opening a menu with Tab or Esc preserves the current action. If the menu pauses 
 
 Actions with movement use the game's character controller and retain collision. By default, an obstruction stops playback, and the character stays at the position actually reached. Hair, skirt, and other secondary physics remain under game control.
 
+More Actions 1.10.0 supports moving during standalone Unity and MMD actions. For VMD playback, update the MMD plugin to 1.8.0 as well.
+
 By default, auto-follow and auto-run prevent standalone actions from starting and interrupt active playback, regardless of the MMD collision setting.
+
+For auto-follow or auto-run, enable the mode before selecting the action. Using a native radial shortcut to change modes during playback still interrupts the action.
 
 Set `"allowMovement": true` at the top level of the action’s `action.json` to start or continue playback during manual movement, auto-follow or auto-run. The game controls horizontal movement and turning. Select the action again to stop it. Full-body actions are supported, but overriding leg bones can cause foot sliding. A supplied camera may lose framing. Seated actions keep their chair restrictions.
 

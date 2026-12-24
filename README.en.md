@@ -11,13 +11,15 @@ Custom actions, Unity animation bundle import, MMD playback, and optional NPC sp
 
 | Plugin | Version | Purpose |
 | --- | --- | --- |
-| More Actions | 1.9.0 | Radial-menu playback, Unity animation bundle import, native animation replacements, and in-game settings. |
-| MMD | 1.7.0 | Direct VMD playback with separate expressions, lips, music, camera tracks, and timed lyrics. Requires More Actions. |
+| More Actions | 1.10.0 | Radial-menu playback, Unity animation bundle import, native animation replacements, and in-game settings. |
+| MMD | 1.8.0 | Direct VMD playback with separate expressions, lips, music, camera tracks, and timed lyrics. Requires More Actions. |
 | NPC Spectators | 1.0.1 | Lets eligible ordinary pedestrians approach and watch. Can be used independently. |
 
 Separate expression and lip files require MMD 1.4.0 or later.
 
 Install **More Actions + MMD** for MMD playback. Add NPC Spectators if you want an audience. Follow the authors’ terms when adding motions, models, cameras or music.
+
+Action packs can enable `allowMovement` and use `HeadAndArms` to preserve the native torso motion. MMD can optionally continue playback when movement is blocked.
 
 ## Installation
 

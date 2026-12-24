@@ -4,7 +4,7 @@
 
 Start with who controls the player. If your mod drives movement, props, and poses like the bicycle mod does, use [`TryBeginAction`](#drive-an-action-from-another-mod) to acquire a session. If you want More Actions to play a motion you supply, [register it with `ActionRegistry`](#register-and-play-an-action) and play it through `ActionPlaybackApi`.
 
-Reference `SFM.MoreActions.dll` and add `[BepInDependency("local.sfm.moreactions", "1.7.0")]` to your plugin class. The APIs below are in `SFM.Actions` and run on the game thread. External sessions are available starting with More Actions 1.7.0.
+Reference `SFM.MoreActions.dll` and add `[BepInDependency("local.sfm.moreactions")]` to your plugin class. The APIs below are in `SFM.Actions` and run on the game thread. External sessions are available starting with More Actions 1.7.0.
 
 ## Drive an action from another mod
 
@@ -59,8 +59,7 @@ More Actions 1.9.0 adds `ActionDefinition.PropTracks`, an empty `ActionPropTrack
 - **Released 1.7.0** provides the `TryBeginAction` signature shown above. External sessions read the arousal rate from `ecstasyPerSecond` or the `nativeKind` preset.
 - **1.7.1** retains the original overload and adds one that takes `ExternalActionOptions` and `ExternalActionProfile[]`. The bicycle uses it to manage pedaling and saddle-use effects within one ride session.
 - **1.8.0** supports registering actions for native chairs. External sessions read their supported settings from `action.json`, which can also hold caller-specific settings.
-- The trial build adds `ActionDefinition.AllowMovement` (default `false`). Set it to `true` for standalone playback during native movement. Bone masks and external session movement rules remain unchanged.
-- The trial build adds `ActionBodyMask.HeadAndArms`. Set `ActionDefinition.BodyMask` to use the 40 core bones without listing individual paths. Set `AllowMovement` independently.
+- **1.10.0** adds `ActionDefinition.AllowMovement` (default `false`) for native movement during standalone playback and `ActionBodyMask.HeadAndArms` for the 40 core neck, head, shoulder, arm and finger bones. The options are independent and do not change external session movement rules.
 - **1.9.0** adds multiple prop tracks for standalone Unity actions. If you cache action definitions, listen for `ActionRegistry.Changed` and look them up again by ID after a reload.
 
 ### 1.7.1 grouped session parameters
