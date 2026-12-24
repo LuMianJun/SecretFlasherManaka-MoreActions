@@ -23,6 +23,7 @@ public sealed class RuntimeVmdPose : IActionPose,IActionRootMotionPose,IActionFa
     readonly List<MmdMorphBindings.Binding> morphs=new();
     readonly bool[] write;
     readonly bool writeHip;
+    readonly RuntimeVmdRig.Binding chestAnchor;
     readonly Vector3 horizontalHipAnchor;
     readonly Quaternion rootBasis;
     bool disposed;
@@ -51,6 +52,9 @@ public sealed class RuntimeVmdPose : IActionPose,IActionRootMotionPose,IActionFa
                 solver.BeforeIk=additional.ApplyBeforeIk;
                 solver.ExtensionFrameCount=(int)motion.lastFrame;
             }
+            if(action.BodyMask==ActionBodyMask.HeadAndArms)
+                chestAnchor=rig.bindings.FirstOrDefault(b=>b.path=="Armature/Hips/Spine/Chest")
+                    ?? throw new InvalidDataException("HeadAndArms requires a chest binding");
             write=new bool[rig.bindings.Count];int count=0;
             for(int i=0;i<write.Length;i++)
             {
@@ -113,15 +117,24 @@ public sealed class RuntimeVmdPose : IActionPose,IActionRootMotionPose,IActionFa
         Evaluate(seconds*30);
         body.ApplyBaseline();
         var heading=rig.liveRoot.rotation;var sampleHipPosition=rig.sampleHip.position;
-        Vector3 hipAnchor;
-        if(writeHip)
+        var sampleOrigin=sampleHipPosition;
+        Vector3 liveOrigin;
+        if(chestAnchor!=null)
+        {
+            // Carry the solved head and arms together in the live chest frame.
+            // The native gait retains spine sway and chest counter-rotation.
+            heading=chestAnchor.live.rotation*Quaternion.Inverse(chestAnchor.sample.rotation);
+            sampleOrigin=chestAnchor.sample.position;
+            liveOrigin=chestAnchor.live.position;
+        }
+        else if(writeHip)
         {
             RootDisplacement=HorizontalWorld(sampleHipPosition-rig.ReferenceHipPosition);
             // Sampled height and the stable starting X/Z follow the current
             // avatar placement, including movement from the controller.
-            hipAnchor=rig.liveRoot.position+heading*(horizontalHipAnchor+Vector3.up*sampleHipPosition.y);
+            liveOrigin=rig.liveRoot.position+heading*(horizontalHipAnchor+Vector3.up*sampleHipPosition.y);
         }
-        else hipAnchor=rig.hip.position;
+        else liveOrigin=rig.hip.position;
         for(int i=0;i<rig.bindings.Count;i++)
         {
             if(!write[i]||additional.UsesNativeDelta(i))continue;
@@ -130,7 +143,7 @@ public sealed class RuntimeVmdPose : IActionPose,IActionRootMotionPose,IActionFa
             // Upstream Ghost writes positions. Preserve those positions in the
             // native actor, with its horizontal root delegated to the controller.
             if(b.live!=rig.hip||writeHip)
-                b.live.position=hipAnchor+heading*(b.sample.position-sampleHipPosition);
+                b.live.position=liveOrigin+heading*(b.sample.position-sampleOrigin);
         }
         additional.ApplyNative(seconds*30,heading);
         face?.Begin();

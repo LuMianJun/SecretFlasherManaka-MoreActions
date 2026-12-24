@@ -23,9 +23,17 @@ public static class ActionPolicy
 
     public static bool InMask(string path, ActionBodyMask mask)
     {
+        if (mask == ActionBodyMask.HeadAndArms)
+        {
+            const string chest = "Armature/Hips/Spine/Chest/";
+            return InBranch(path, chest + "Neck") || InBranch(path, chest + "Shoulder_L") || InBranch(path, chest + "Shoulder_R");
+        }
         bool leg = path.Contains("/UpperLeg_L", StringComparison.Ordinal) || path.Contains("/UpperLeg_R", StringComparison.Ordinal);
         return mask == ActionBodyMask.FullBody || (mask == ActionBodyMask.LowerBody ? leg : !leg && path != "Armature/Hips");
     }
+
+    static bool InBranch(string path, string root)
+        => path == root || (path.Length > root.Length && path[root.Length] == '/' && path.StartsWith(root, StringComparison.Ordinal));
 
     public static bool WritesBone(ActionDefinition action, string path)
         => InMask(path, action.BodyMask) && (action.BonePaths.Length == 0 || Array.IndexOf(action.BonePaths, path) >= 0);

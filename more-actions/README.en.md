@@ -62,6 +62,8 @@ By default, auto-follow and auto-run prevent standalone actions from starting an
 
 Set `"allowMovement": true` at the top level of the action’s `action.json` to start or continue playback during manual movement, auto-follow or auto-run. The game controls horizontal movement and turning. Select the action again to stop it. Full-body actions are supported, but overriding leg bones can cause foot sliding. A supplied camera may lose framing. Seated actions keep their chair restrictions.
 
+To keep the native walking motion, set `"bodyMask": "HeadAndArms"` and `"allowMovement": true` at the top level of `action.json`. Omit `bonePaths` to use the entire preset. The mask alone does not enable movement.
+
 Enable **Continue when blocked** under **Settings → More Actions → MMD** for the next MMD playback. Collisions still apply. Movement resumes from the actual position without making up lost distance, so the supplied camera may lose framing. External position changes no longer cancel playback, but movement input still does.
 
 ### Seated actions
@@ -383,7 +385,7 @@ Paths are relative to the configuration. MP3 is decoded asynchronously by the ga
 
 | Parameter | Default | Meaning and limits |
 | --- | --- | --- |
-| `bodyMask` | "FullBody" | FullBody controls the whole body; UpperBody excludes hips and legs; LowerBody controls only the left/right leg chains and also excludes hips. |
+| `bodyMask` | "FullBody" | FullBody controls the whole body; UpperBody excludes hips and legs; LowerBody controls only the left/right leg chains and also excludes hips. `HeadAndArms` animates the neck, head, shoulders, arms and fingers while preserving native chest, spine, hip and leg motion. |
 | `bonePaths` | [] | Controls only the specified full game bone paths. Empty selects from the 49 main bones within bodyMask, leaving secondary bones under native control. Explicit paths can select additional bones from the shared fixed character preset. Paths must be unique, inside the chosen scope, present on the target, and game paths rather than Japanese MMD bone names. |
 | `writeHipTranslation` | true | Applies hip translation only when the scope includes Armature/Hips. Humanoid horizontal movement uses the collision controller; vertical motion applies to the hips. Generic clips sample game-skeleton local translation. false disables hip translation while retaining rotation. |
 

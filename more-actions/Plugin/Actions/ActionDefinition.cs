@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace SFM.Actions;
 
-public enum ActionBodyMask { FullBody, UpperBody, LowerBody }
+public enum ActionBodyMask { FullBody, UpperBody, LowerBody, HeadAndArms }
 
 public sealed class ActionPropTrackDefinition
 {

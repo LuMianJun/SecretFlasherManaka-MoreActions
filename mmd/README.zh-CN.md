@@ -72,6 +72,8 @@ Motions/
 
 在动作的 `action.json` 顶层设置 `"allowMovement": true`，即可在手动移动、追踪或自动跑步时开始和继续播放。水平移动和转向由游戏控制，不叠加动画走位。再次选择同一动作可以停止播放。全身动作也可开启，但覆盖腿部时可能滑步，配布镜头也可能偏离角色。坐姿动作仍受座椅限制。
 
+需要边走边做动作时，可在 `action.json` 顶层组合 `"bodyMask": "HeadAndArms"` 和 `"allowMovement": true`。省略 `bonePaths` 即可使用完整预设。只设置骨骼范围不会开启移动。
+
 在 **设置 → 更多动作 → MMD** 开启 **走位受阻时继续播放** 后，下次播放 MMD 时，角色会从实际位置继续走位，不补走被挡住的距离。碰撞仍然有效，配布镜头可能与角色错位。外部移动角色也不会因位置偏差自动停播，主动按方向键仍可打断。
 
 腿部和脚尖沿用 UnityVMDPlayer 的求解架构，并修复已证实的目标误差、原生骨轴和采样状态问题。求解参考当前角色的真实骨段，保留动作的下蹲、抬脚、跳跃、跪地与髋部轨迹；不额外拉长腿或将脚步吸附到游戏地面。
@@ -299,7 +301,7 @@ BGM.mp3 会自动识别；音乐使用其他名字时，填写这一项即可：
 | `requirements.posture` | `"Standing"` | `Standing` 要求站立，`Any` 放宽姿势限制，`NativeChair` 要求在原版椅子上坐定，动作范围另由 `bodyMask` 和 `bonePaths` 选择。 |
 | `requirements.frontExposure` | `false` | 按原版服装和装扮检查正面外露。 |
 | `expressionFile` | `expression.json` | 自动读取同目录的固定表情。可改文件名，空字符串跳过。见[表情配置说明](../more-actions/EXPRESSIONS.zh-CN.md)。 |
-| `bodyMask` | `"FullBody"` | 动作控制范围：`"FullBody"` 为全身；`"UpperBody"` 为上半身，不包括髋部；`"LowerBody"` 只控制腿部。 |
+| `bodyMask` | `"FullBody"` | 动作控制范围：`"FullBody"` 为全身；`"UpperBody"` 为上半身，不包括髋部；`"LowerBody"` 只控制腿部。 `HeadAndArms` 控制头颈、双肩、双臂和手指，保留原版胸部、脊椎、骨盆及腿部动作。 |
 | `writeHipTranslation` | `true` | 选中 `Armature/Hips` 时应用动作位移。通常水平走位通过角色控制器处理，竖直位移写入髋部。原版椅子坐姿只应用髋部高度，玩家控制器保持在座位上。设为 `false` 时保留髋部旋转。 |
 | `keepGameExpressions` | `true` | 是否保留原游戏表情叠加；false 优先于游戏内开关。 |
 | `writeFaceMorphs` | `true` | 是否使用 VMD 中已支持的表情，如眨眼和嘴型。并非所有 MMD 表情都有对应效果。 |

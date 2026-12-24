@@ -2,7 +2,7 @@
 // body ownership, morph ownership and VMD pose output link production source.
 namespace SFM.Actions
 {
-    public enum ActionBodyMask { FullBody,UpperBody,LowerBody }
+    public enum ActionBodyMask { FullBody,UpperBody,LowerBody, HeadAndArms }
     public sealed class ActionDefinition
     {
         public string ExpressionFile { get; set; }

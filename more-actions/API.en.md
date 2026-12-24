@@ -60,6 +60,7 @@ More Actions 1.9.0 adds `ActionDefinition.PropTracks`, an empty `ActionPropTrack
 - **1.7.1** retains the original overload and adds one that takes `ExternalActionOptions` and `ExternalActionProfile[]`. The bicycle uses it to manage pedaling and saddle-use effects within one ride session.
 - **1.8.0** supports registering actions for native chairs. External sessions read their supported settings from `action.json`, which can also hold caller-specific settings.
 - The trial build adds `ActionDefinition.AllowMovement` (default `false`). Set it to `true` for standalone playback during native movement. Bone masks and external session movement rules remain unchanged.
+- The trial build adds `ActionBodyMask.HeadAndArms`. Set `ActionDefinition.BodyMask` to use the 40 core bones without listing individual paths. Set `AllowMovement` independently.
 - **1.9.0** adds multiple prop tracks for standalone Unity actions. If you cache action definitions, listen for `ActionRegistry.Changed` and look them up again by ID after a reload.
 
 ### 1.7.1 grouped session parameters

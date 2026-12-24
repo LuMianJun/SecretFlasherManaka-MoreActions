@@ -81,7 +81,7 @@ namespace ExposureUnnoticed2.Object3D.Player.Scripts
 namespace SFM.Actions
 {
     public static class Plugin { public static TestLog LogSource = new(); }
-    public enum ActionBodyMask { FullBody, UpperBody, LowerBody }
+    public enum ActionBodyMask { FullBody, UpperBody, LowerBody, HeadAndArms }
     public sealed class ActionDefinition
     {
         public float StateSpeed { get; set; } = 1f;

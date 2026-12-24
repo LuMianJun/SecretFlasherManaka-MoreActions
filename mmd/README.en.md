@@ -72,6 +72,8 @@ By default, auto-follow and auto-run prevent standalone actions from starting an
 
 Set `"allowMovement": true` at the top level of the action’s `action.json` to start or continue playback during manual movement, auto-follow or auto-run. The game controls horizontal movement and turning. Select the action again to stop it. Full-body actions are supported, but overriding leg bones can cause foot sliding. A supplied camera may lose framing. Seated actions keep their chair restrictions.
 
+To keep the native walking motion, set `"bodyMask": "HeadAndArms"` and `"allowMovement": true` at the top level of `action.json`. Omit `bonePaths` to use the entire preset. The mask alone does not enable movement.
+
 Enable **Continue when blocked** under **Settings → More Actions → MMD** for the next MMD playback. Collisions still apply. Movement resumes from the actual position without making up lost distance, so the supplied camera may lose framing. External position changes no longer cancel playback, but movement input still does.
 
 Leg and toe IK retain UnityVMDPlayer's architecture with confirmed corrections to target accuracy, native reference axes and sampling state. The solve uses the character's actual bone segments and preserves authored crouching, raised feet, jumps, kneeling and hip motion. The plugin adds no leg stretching or floor snapping.
@@ -299,7 +301,7 @@ Resource paths are relative to action.json and restricted to the motion folder a
 | `requirements.posture` | `"Standing"` | `Standing` requires standing. `Any` relaxes the posture requirement. `NativeChair` requires sitting in a native chair. Set `bodyMask` and `bonePaths` separately to choose which bones to animate. |
 | `requirements.frontExposure` | `false` | Uses the native clothing and costume check for front exposure. |
 | `expressionFile` | `expression.json` | Loads a fixed expression from the action folder. Use a different filename to override the default or an empty string to skip it. See the [expression configuration guide](../more-actions/EXPRESSIONS.en.md). |
-| `bodyMask` | `"FullBody"` | `"FullBody"` controls the whole body; `"UpperBody"` excludes the hips; `"LowerBody"` controls only the legs. |
+| `bodyMask` | `"FullBody"` | `"FullBody"` controls the whole body; `"UpperBody"` excludes the hips; `"LowerBody"` controls only the legs. `HeadAndArms` animates the neck, head, shoulders, arms and fingers while preserving native chest, spine, hip and leg motion. |
 | `writeHipTranslation` | `true` | With `Armature/Hips` selected, the character controller normally handles horizontal travel and the hips receive vertical motion. In a native chair the hips receive height only and the player controller stays at the seat. Set to `false` to keep hip rotation alone. |
 | `keepGameExpressions` | `true` | Retains native expression overlay. false takes priority over the in-game switch. |
 | `writeFaceMorphs` | `true` | Uses supported VMD expressions, such as blinking and mouth shapes. Not all MMD expressions have a matching game effect. |
