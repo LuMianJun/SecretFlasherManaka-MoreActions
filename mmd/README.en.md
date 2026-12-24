@@ -66,7 +66,9 @@ When switching from a native pose that allows transitions, resources prepare fir
 
 Opening a menu with Tab or Esc preserves the action. If the menu pauses the game, motion, music, and camera pause together and resume when it closes.
 
-Actions with movement use the game's character controller and retain collision. An obstruction stops playback, and the character stays at the position actually reached. Hair, skirt, and other secondary physics remain under game control.
+Actions with movement use the game's character controller and retain collision. By default, an obstruction stops playback, and the character stays at the position actually reached. Hair, skirt, and other secondary physics remain under game control.
+
+Enable **Continue when blocked** under **Settings → More Actions → MMD** for the next MMD playback. Collisions still apply. Movement resumes from the actual position without making up lost distance, so the supplied camera may lose framing. External position changes no longer cancel playback, but movement input still does.
 
 Leg and toe IK retain UnityVMDPlayer's architecture with confirmed corrections to target accuracy, native reference axes and sampling state. The solve uses the character's actual bone segments and preserves authored crouching, raised feet, jumps, kneeling and hip motion. The plugin adds no leg stretching or floor snapping.
 
@@ -391,7 +393,7 @@ By default, the plugin generates an A-pose skeleton using the character's existi
 
 Use `"A"` or omit the field for the default reference, then reload actions from More Actions settings. This is a general A-pose reference and may differ from the author's model in pose and proportions. Joined hands, face touching, hand holding, kneeling, and similar contacts can still be offset; the plugin does not automatically adapt contact points.
 
-Motion movement is retained by default. Horizontal movement starts from the player’s position at playback start and includes the VMD’s opening offset. The game character controller handles collisions and leaves the player at the position reached if blocked or canceled. Vertical motion is relative to the reference pose and retains first-frame crouching or lifting, so feet may leave the floor as part of the motion. The supplied camera and character movement follow their original tracks independently.
+Motion movement is retained by default. Horizontal movement starts from the player’s position at playback start and includes the VMD’s opening offset. The game character controller handles collisions. By default, playback stops when blocked and the character stays at the position reached. Vertical motion is relative to the reference pose and retains first-frame crouching or lifting, so feet may leave the floor as part of the motion. The supplied camera and character movement follow their original tracks independently.
 
 The game handles hair, skirt, and other secondary physics. The plugin automatically prepares resources, warms the skeleton cache, and rebinds the character after loading saves or changing scenes.
 
@@ -473,6 +475,7 @@ Global options are stored in BepInEx/config/local.sfm.vmdprobe.cfg, separately f
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `[Actions] Directory` | . | MMD search root relative to the MMD DLL. Subfolders are searched, so the default discovers packs under Motions. |
+| `[Actions] ContinueWhenBlocked` | false | Continue MMD playback after collisions. The supplied camera may lose framing. Applies from the next playback. |
 | `[Camera] EnableDistribution` | true | Uses supplied camera tracks; adjustable in game. Turning it off retains the game camera. |
 
 More Actions supplies global music volume, expression overlay, and face-camera switches. See [More Actions configuration defaults](../more-actions/README.en.md#plugin-configuration-defaults).

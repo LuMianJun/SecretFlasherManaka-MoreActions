@@ -56,7 +56,9 @@ When switching from a native pose that allows transitions, the player prepares t
 
 Opening a menu with Tab or Esc preserves the current action. If the menu pauses the game, the action, music, and camera pause together and resume when it closes.
 
-Actions with movement use the game's character controller and retain collision. An obstruction stops playback, and the character stays at the position actually reached. Hair, skirt, and other secondary physics remain under game control.
+Actions with movement use the game's character controller and retain collision. By default, an obstruction stops playback, and the character stays at the position actually reached. Hair, skirt, and other secondary physics remain under game control.
+
+Enable **Continue when blocked** under **Settings → More Actions → MMD** for the next MMD playback. Collisions still apply. Movement resumes from the actual position without making up lost distance, so the supplied camera may lose framing. External position changes no longer cancel playback, but movement input still does.
 
 ### Seated actions
 

@@ -9,6 +9,8 @@ internal sealed class ActionRootMotion
     readonly CharacterController controller;
     readonly Transform player;
     readonly Vector3 anchor;
+    readonly bool relative;
+    double previousX, previousZ;
     readonly Func<bool> canContinue;
     const float StepLength = .1f;
     const int MaxSteps = 128;
@@ -17,10 +19,11 @@ internal sealed class ActionRootMotion
     internal Vector3 Goal { get; private set; }
     internal bool HasGoal { get; private set; }
 
-    internal ActionRootMotion(CharacterController controller, Transform player, Func<bool> canContinue)
+    internal ActionRootMotion(CharacterController controller, Transform player, Func<bool> canContinue, bool relative = false)
     {
         if (controller == null || player == null || controller.transform != player || !controller.enabled)
             throw new InvalidOperationException("Root motion requires the initialized player CharacterController");
+        this.relative = relative;
         this.controller = controller; this.player = player; this.canContinue = canContinue; anchor = player.position;
     }
     static bool Finite(Vector3 value) => float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z);
@@ -33,10 +36,21 @@ internal sealed class ActionRootMotion
         HasGoal = false;
         if (controller == null || player == null || !controller.enabled) { reason = "root controller unavailable"; return false; }
         if (!Finite(displacement) || !Finite(cycle) || !double.IsFinite(loops) || loops < 0) { reason = "invalid root displacement"; return false; }
-        double x = anchor.x + (double)displacement.x + loops * cycle.x;
-        double z = anchor.z + (double)displacement.z + loops * cycle.z;
         var current = player.position;
         if (!Finite(current)) { reason = "invalid controller position"; return false; }
+        double x = anchor.x + (double)displacement.x + loops * cycle.x;
+        double z = anchor.z + (double)displacement.z + loops * cycle.z;
+        if (relative)
+        {
+            // Difference the unwrapped VMD trajectory, never the actual position.
+            // Starting at zero preserves the first pose's horizontal offset.
+            double nextX = displacement.x + loops * cycle.x;
+            double nextZ = displacement.z + loops * cycle.z;
+            x = current.x + (nextX - previousX);
+            z = current.z + (nextZ - previousZ);
+            previousX = nextX;
+            previousZ = nextZ;
+        }
         var goal = new Vector3((float)x, current.y, (float)z);
         if (!Finite(goal)) { reason = "invalid root displacement"; return false; }
         Goal = goal; HasGoal = true;
@@ -54,10 +68,11 @@ internal sealed class ActionRootMotion
             var after = player.position;
             if (!Finite(after)) { reason = "invalid controller position"; return false; }
             Distance += HorizontalDistance(before, after);
+            if (relative) continue;
             var expected = new Vector3(before.x + step.x, after.y, before.z + step.z);
             if (HorizontalDistance(expected, after) > PositionTolerance) { reason = "root motion blocked"; return false; }
         }
-        if (HorizontalDistance(goal, player.position) > PositionTolerance) { reason = "root motion blocked"; return false; }
+        if (!relative && HorizontalDistance(goal, player.position) > PositionTolerance) { reason = "root motion blocked"; return false; }
         return true;
     }
 }

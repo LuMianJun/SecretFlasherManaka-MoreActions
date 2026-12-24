@@ -209,7 +209,7 @@ public sealed partial class ActionDriver : MonoBehaviour
             && state.TransAction == ActionType.None ? state.LastChairSitController : null;
 
     [HideFromIl2Cpp]
-    bool PlaybackWasDisplaced(PlayerController player) => !Definition.RequiresSitting
+    bool PlaybackWasDisplaced(PlayerController player) => !Definition.RequiresSitting && !session.ContinueWhenBlocked
         && (player.transform.position - session.ExpectedPosition).sqrMagnitude > 0.0004f;
 
     [HideFromIl2Cpp]
@@ -400,7 +400,7 @@ public sealed partial class ActionDriver : MonoBehaviour
                 ActionCancellationDiagnostics.Record(Definition.Id, phase, reason, session.Clock.Elapsed(AudioSettings.dspTime),
                     expected ?? session.ExpectedPosition, available ? Owner.transform.position : default, available,
                     PlayerInputBlocked, NativeOperationInputBlocked, InGameUiManager.Instance?.IsOpenSomeUi == true, session.Clock.Paused,
-                    state, expected.HasValue);
+                    state, expected.HasValue, session.ContinueWhenBlocked);
             }
         }
         catch (Exception e) { Plugin.LogSource?.LogWarning("ACTION_CANCEL_DIAGNOSTIC_FAILED "+e.Message); }
@@ -510,10 +510,12 @@ public sealed partial class ActionDriver : MonoBehaviour
                 message => Plugin.LogSource.LogWarning("id=" + id + " " + message));
             var poseTimer = System.Diagnostics.Stopwatch.StartNew();
             session.Pose = loaded.CreatePose(Owner.Pca.Animator.gameObject);
+            session.ContinueWhenBlocked = PlaybackSession.ContinueWhenBlockedFor?.Invoke(session.Pose) == true;
             if (loaded.PropTracks != null)
                 session.Props = new ActionPropPlayback(id, loaded.PropTracks, Owner.Pca.Animator.transform);
             if (!definition.RequiresSitting && session.Pose is IActionRootMotionPose moving && moving.HasRootMotion)
-                session.RootMotion = new ActionRootMotion(Owner.Pca.CharacterController, Owner.transform, () => session.Revision == revision && Playing);
+                session.RootMotion = new ActionRootMotion(Owner.Pca.CharacterController, Owner.transform,
+                    () => session.Revision == revision && Playing, session.ContinueWhenBlocked);
             session.SeatedChair = definition.RequiresSitting ? NativeSeatedChair(Owner.Pca.PlayerState) : null;
             session.Clock.Start(AudioSettings.dspTime, loaded.Audio == null ? 0 : definition.AudioDelaySeconds); session.AudioPendingWhenPaused = false;
             if (loaded.Audio != null)
@@ -530,7 +532,7 @@ public sealed partial class ActionDriver : MonoBehaviour
             ActionPlaybackApi.Publish(definition, true);
             if (session.Revision != revision || !Playing) return;
             Plugin.LogSource.LogInfo("ACTION_STATS id=" + id + " kind=" + definition.NativeKind + " ecstasy=" + session.Stats.EcstasyPerSecond + " dokidoki=" + session.Stats.DokidokiAdd + " moisture=" + session.Stats.MoisturePerSecond + " stamina=" + session.Stats.StaminaPerSecond + " strange=" + session.Stats.Strange + " scale=" + session.Stats.StrangenessScale + " discomfort=" + session.Stats.Discomfort + " pee=" + session.Stats.CanStartPee + " poseMission=" + definition.PoseMission);
-            Plugin.LogSource.LogInfo("ACTION_START id=" + id + " bones=" + session.Pose.BoneCount + " audioDelay=" + definition.AudioDelaySeconds + " poseMs=" + poseTimer.ElapsedMilliseconds + " rootMotion=" + (session.RootMotion != null));
+            Plugin.LogSource.LogInfo("ACTION_START id=" + id + " bones=" + session.Pose.BoneCount + " audioDelay=" + definition.AudioDelaySeconds + " poseMs=" + poseTimer.ElapsedMilliseconds + " rootMotion=" + (session.RootMotion != null) + " continueWhenBlocked=" + session.ContinueWhenBlocked);
         }
         catch (Exception e) { Stop("start failed"); Plugin.LogSource.LogError("ACTION_START_FAILED id=" + id + " " + e); }
     }
@@ -594,8 +596,6 @@ public sealed partial class ActionDriver : MonoBehaviour
             double loops = Definition.Loop ? Math.Floor(eventTime / session.Action.Duration) : 0;
             bool arrived = mover.Apply(moving.RootDisplacement, moving.LoopRootDisplacement, loops, out string motionReason);
             if (revision != session.Revision || !Playing) return;
-            // Only a successful controller-owned step updates this guard. All
-            // user input and unrelated position changes still cancel playback.
             if (!arrived) { StopWithDiagnostics("root motion", motionReason, mover.HasGoal ? mover.Goal : null); NotifyBlocked(motionReason); return; }
             session.ExpectedPosition = Owner.transform.position;
             var cycle = moving.LoopRootDisplacement;
@@ -688,7 +688,7 @@ public sealed partial class ActionDriver : MonoBehaviour
             try { if (session.Audio != null) session.Audio.Stop(); } catch (Exception e) { Plugin.LogSource.LogWarning("ACTION_AUDIO_END_FAILED " + e.Message); }
             session.Clock.Stop();
             try { previousEvents?.Close(completed); } catch (Exception e) { Plugin.LogSource.LogWarning("ACTION_EVENT_END_FAILED " + e.Message); }
-            session.Action = null; session.Pose = null; session.Iku = null; session.Events = null; session.RootMotion = null; session.SeatedChair = null; session.Revision++;
+            session.Action = null; session.Pose = null; session.Iku = null; session.Events = null; session.RootMotion = null; session.ContinueWhenBlocked = false; session.SeatedChair = null; session.Revision++;
             session.Props = null;
             try { previousProps?.Dispose(); } catch (Exception e) { Plugin.LogSource.LogWarning("ACTION_PROPS_END_FAILED " + e.Message); }
             try { previousPose?.Dispose(); } catch (Exception e) { Plugin.LogSource.LogWarning("ACTION_POSE_END_FAILED " + e.Message); }

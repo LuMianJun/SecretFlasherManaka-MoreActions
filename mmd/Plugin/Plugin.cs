@@ -26,6 +26,12 @@ public sealed class Plugin : BasePlugin
         UseCamera = Config.Bind("Camera", "EnableDistribution", true, "Use the optional Camera VMD in an MMD action pack. Change in game settings.");
         ModOptions.Log = text => Log.LogWarning(text);
         ActionSettingsApi.Toggle("mmd.camera", "[MMD] 使用配布镜头", "[MMD] Use distributed camera", UseCamera, "动作包含镜头 VMD 时，使用配布镜头。关闭后使用原版游戏镜头，动作与音乐照常播放。", "Use the camera VMD supplied with the motion. Turn off to use the game's camera while motion and music continue.");
+        var keepPlaying = Config.Bind("Actions", "ContinueWhenBlocked", false,
+            "Continue MMD playback after collisions without catching up. The supplied camera may lose framing. Applies from the next playback.");
+        ActionSettingsApi.Toggle("mmd.continuewhenblocked", "走位受阻时继续播放", "Continue when blocked", keepPlaying,
+            "保留碰撞，受阻后从实际位置继续走位。配布镜头可能与角色错位。下次播放生效。",
+            "Keep collision and continue from the actual position. The supplied camera may lose framing. Applies from the next playback.");
+        PlaybackSession.ContinueWhenBlockedFor = pose => pose is RuntimeVmdPose && keepPlaying.Value;
         int count = AddComponent<MmdPackPreparation>().Configure(Path.GetFullPath(Path.Combine(directory, packs.Value)));
         AddComponent<MmdRigPreparation>();
         ActionPlaybackApi.PlaybackChanged += ForwardCompatibilityEvent;

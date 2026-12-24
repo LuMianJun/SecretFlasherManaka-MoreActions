@@ -11,6 +11,10 @@ internal sealed class PlaybackSession
     internal IActionPose Pose;
     internal ActionPropPlayback Props;
     internal NativeIkuPlayback Iku;
+    // The MMD provider registers its own selector. Snapshot it once at start
+    // so changing the option never replays a previously blocked displacement.
+    internal static System.Func<IActionPose, bool> ContinueWhenBlockedFor { get; set; }
+    internal bool ContinueWhenBlocked;
     internal ActionRootMotion RootMotion;
     internal ActionEventRunner Events;
     internal ActionStatValues Stats;
