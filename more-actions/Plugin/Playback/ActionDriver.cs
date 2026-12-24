@@ -214,6 +214,18 @@ public sealed partial class ActionDriver : MonoBehaviour
 
     [HideFromIl2Cpp]
     internal string Reason(ActionDefinition definition, PlayerController player, bool uiOpen, bool allowNativeExit = false,
+        bool allowIku = false)
+    {
+        // Native locomotion can generate movement even with no directional input.
+        // This gate is independent of the MMD collision response.
+        var state = player == null ? null : player.Pca?.PlayerState;
+        if (state != null && state.IsAutoChase) return "auto chase";
+        if (state != null && state.IsAutoRun) return "auto run";
+        return CommonReason(definition, player, uiOpen, allowNativeExit, allowIku);
+    }
+
+    [HideFromIl2Cpp]
+    string CommonReason(ActionDefinition definition, PlayerController player, bool uiOpen, bool allowNativeExit = false,
         bool allowIku = false, bool providerHandlesMovement = false)
     {
         var state = player == null ? null : player.Pca?.PlayerState;
@@ -488,6 +500,12 @@ public sealed partial class ActionDriver : MonoBehaviour
         {
             AbandonNativeExit(reason);
             if (reason == "player unavailable") return;
+            if (reason is "auto chase" or "auto run")
+            {
+                Plugin.LogSource.LogInfo($"ACTION_START_BLOCKED id={id} reason={reason}");
+                NotifyBlocked(reason);
+                return;
+            }
             if (ShowNativePostureWarning(definition)) return;
             if (!definition.RequiresSitting && definition.RequiresStanding && Owner?.Pca?.PlayerState?.IsSit == true) return;
             NotifyBlocked(reason);
@@ -547,6 +565,11 @@ public sealed partial class ActionDriver : MonoBehaviour
             return;
         }
         bool chinese = GameState.OptionData != null && ((int)GameState.OptionData.Language == 2 || (int)GameState.OptionData.Language == 3);
+        if (reason is "auto chase" or "auto run")
+        {
+            MessagePanelView.AddMessage(chinese ? "请先关闭追踪或自动跑步。" : "Turn off auto-follow or auto-run first.", MessagePanelView.MessageType.Log);
+            return;
+        }
         string text = chinese ? reason switch { "handcuffed" => "佩戴手铐时无法执行这个动作。", "moving" => "请先停止移动。", "root motion blocked" => "动作走位受阻，已停止。", "sit first" => "请先在椅子上坐定。", _ => "自定义动作暂时无法开始：" + reason }
             : reason == "sit first" ? "Sit down on a chair before starting this action." : "Custom action unavailable: " + reason;
         MessagePanelView.AddMessage(text, MessagePanelView.MessageType.Log);

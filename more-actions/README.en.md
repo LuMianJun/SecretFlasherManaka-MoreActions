@@ -58,6 +58,8 @@ Opening a menu with Tab or Esc preserves the current action. If the menu pauses 
 
 Actions with movement use the game's character controller and retain collision. By default, an obstruction stops playback, and the character stays at the position actually reached. Hair, skirt, and other secondary physics remain under game control.
 
+Turn off auto-follow and auto-run before starting a standalone action. Enabling either mode stops playback even when the character is stationary. This rule also applies when MMD playback continues after collisions.
+
 Enable **Continue when blocked** under **Settings → More Actions → MMD** for the next MMD playback. Collisions still apply. Movement resumes from the actual position without making up lost distance, so the supplied camera may lose framing. External position changes no longer cancel playback, but movement input still does.
 
 ### Seated actions

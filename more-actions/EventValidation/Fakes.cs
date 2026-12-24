@@ -290,7 +290,7 @@ namespace ExposureUnnoticed2.Object3D.Player.Scripts
     public sealed class PlayerStateModel
     {
         public enum PlayerState { Idle, Busy } public IntPtr Pointer = (IntPtr)1; public PlayerState CurrentState;
-        public bool IsEcstasyMotion, IsCrouch, IsSit,IsGamanBaibu;public float PoseActionCoolTime; public ActionRecord CurrentAction = new();
+        public bool IsEcstasyMotion, IsCrouch, IsSit, IsGamanBaibu, IsAutoChase, IsAutoRun;public float PoseActionCoolTime; public ActionRecord CurrentAction = new();
         public ExposureUnnoticed2.Master.Action.ActionType TransAction = ExposureUnnoticed2.Master.Action.ActionType.None;
         public ExposureUnnoticed2.Object3D.ScenePlops.ChairSitController.ChairSitController LastChairSitController;
         public sealed class ActionRecord { public ExposureUnnoticed2.Master.Action.ActionType Type = ExposureUnnoticed2.Master.Action.ActionType.None; }

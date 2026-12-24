@@ -45,6 +45,7 @@ internal static class ActionCancellationDiagnostics
             toleranceM = continueWhenBlocked ? (double?)null : .02,
             movementInputBlocked, operationInputBlocked, uiOpen, paused,
             playerState = state == null ? -1 : (int)state.CurrentState,
+            autoChase = state?.IsAutoChase, autoRun = state?.IsAutoRun,
             nativeAction = state?.CurrentAction == null ? -1 : (int)state.CurrentAction.Type,
             ecstasy = state?.IsEcstasyMotion, crouching = state?.IsCrouch, sitting = state?.IsSit, handcuffed,
             sexMode = SexManager.Instance?.IsSexMode,

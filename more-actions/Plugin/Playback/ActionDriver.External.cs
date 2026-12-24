@@ -78,7 +78,7 @@ public sealed partial class ActionDriver
             return false;
         }
         rules = new ActionDefinition { RequiresHands = requiresHands, RequiresStanding = requiresStanding };
-        reason = Reason(rules, player, InGameUiManager.Instance?.IsOpenSomeUi == true,
+        reason = CommonReason(rules, player, InGameUiManager.Instance?.IsOpenSomeUi == true,
             providerHandlesMovement: providerOwnsMovement);
         return reason == null;
     }
@@ -117,7 +117,7 @@ public sealed partial class ActionDriver
         try
         {
             string reason = !external.IsCurrentPlayer || PlayerFacade.Instance == null ? "scene/player changed"
-                : Reason(external.Rules, external.Player, false, allowIku: external.AcceptsIku, providerHandlesMovement: true);
+                : CommonReason(external.Rules, external.Player, false, allowIku: external.AcceptsIku, providerHandlesMovement: true);
             if (reason != null)
             {
                 EndExternal(external, reason, true);
