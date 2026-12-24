@@ -29,7 +29,7 @@ internal sealed class ActionPose : IActionPose, IActionFacePose, IActionBodyPose
     ActionIkuPose iku;
     Vector3 worldHipOrigin;
     Quaternion rootBasis;
-    public bool HasRootMotion => nativeAnimator && action.Definition.WriteHipTranslation && bones.Exists(b => b.path == "Armature/Hips");
+    public bool HasRootMotion => nativeAnimator && !action.Definition.UsesPlayerMovement && action.Definition.WriteHipTranslation && bones.Exists(b => b.path == "Armature/Hips");
     public Vector3 RootDisplacement { get; private set; }
     public Vector3 LoopRootDisplacement { get; private set; }
     public int BoneCount => bones.Count;
@@ -187,9 +187,15 @@ internal sealed class ActionPose : IActionPose, IActionFacePose, IActionBodyPose
                     var displacement = rootBasis * (bone.sample.position - worldHipOrigin);
                     RootDisplacement = new Vector3(displacement.x, 0, displacement.z);
                     bone.live.localPosition += bone.live.parent.InverseTransformVector(new Vector3(0, displacement.y, 0));
-                    bone.live.rotation = rootBasis * bone.sample.rotation;
+                    var heading = action.Definition.UsesPlayerMovement ? liveRoot.transform.rotation : rootBasis;
+                    bone.live.rotation = heading * bone.sample.rotation;
                 }
-                else bone.live.localPosition += bone.sample.localPosition - hipOrigin;
+                else
+                {
+                    var offset = bone.sample.localPosition - hipOrigin;
+                    if (action.Definition.UsesPlayerMovement) offset.x = offset.z = 0;
+                    bone.live.localPosition += offset;
+                }
             }
         }
         face?.Begin();

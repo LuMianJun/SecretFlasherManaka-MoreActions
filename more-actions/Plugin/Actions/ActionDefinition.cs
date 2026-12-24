@@ -46,6 +46,8 @@ public sealed class ActionDefinition
     public float StateSpeed { get; set; } = 1f;
     public bool UseMotionSpeedScale { get; set; }
     public bool RequiresHands { get; set; } = true;
+    public bool AllowMovement { get; set; }
+    internal bool UsesPlayerMovement => AllowMovement && !RequiresSitting;
     public bool RequiresStanding { get; set; } = true;
     public bool RequiresSitting { get; set; }
     public bool RequiresFrontExposure { get; set; }

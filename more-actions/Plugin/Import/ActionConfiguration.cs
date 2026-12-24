@@ -13,7 +13,7 @@ public static class ActionConfiguration
         "id", "displayName", "description", "bundle", "clipAsset", "ikuClipAsset", "variants", "propTracks",
         "audioFile", "audioAsset", "audioDelaySeconds", "volume", "loop", "stateSpeed", "useMotionSpeedScale", "requirements",
         "requiresStanding", "requiresSitting", "requiresHands", "requiresFrontExposure",
-        "bodyMask", "bonePaths", "writeHipTranslation", "writeFaceMorphs", "keepGameExpressions",
+        "bodyMask", "bonePaths", "allowMovement", "writeHipTranslation", "writeFaceMorphs", "keepGameExpressions",
         "expressionFile", "followFaceCamera", "showInRing", "useClipEvents",
         "events", "onStart", "onFinish", "onCancel", "nativeKind", "stats", "poseMission"
     };

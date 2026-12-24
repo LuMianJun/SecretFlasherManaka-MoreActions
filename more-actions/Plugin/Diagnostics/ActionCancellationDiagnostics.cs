@@ -25,11 +25,12 @@ internal static class ActionCancellationDiagnostics
     static float[] Coordinates(Vector3 v) => new[] { v.x, v.y, v.z };
     internal static void Record(string id, string phase, string reason, double seconds, Vector3 expected, Vector3 actual,
         bool ownerAvailable, bool movementInputBlocked, bool operationInputBlocked, bool uiOpen, bool paused,
-        PlayerStateModel state, bool rootGoal, bool continueWhenBlocked = false)
+        PlayerStateModel state, bool rootGoal, bool continueWhenBlocked = false, bool allowMovement = false)
     {
         var pressed = new List<string>();
         foreach (var input in inputs) if (InputManager.IsDownFrame(input)) pressed.Add(input.ToString());
         var delta = actual - expected;
+        bool checkPosition = !continueWhenBlocked && !allowMovement;
         var temp = InGameManager.Instance?.TempInGameState;
         bool? handcuffed = GameState.GameStateData == null ? null : GameStateFacade.IsAttachSomeHandcuffs();
         Plugin.LogSource?.LogInfo("ACTION_CANCEL_DIAGNOSTIC " + JsonSerializer.Serialize(new {
@@ -40,9 +41,9 @@ internal static class ActionCancellationDiagnostics
             distanceM = ownerAvailable ? (double?)Math.Sqrt(delta.sqrMagnitude) : null,
             horizontalM = ownerAvailable ? (double?)Math.Sqrt((double)delta.x * delta.x + (double)delta.z * delta.z) : null,
             positionReference = rootGoal ? "root motion goal" : "last accepted player position",
-            continueWhenBlocked, exceedsTolerance = !continueWhenBlocked && ownerAvailable && delta.sqrMagnitude > .0004f,
-            externalDisplacement = !continueWhenBlocked && !rootGoal && ownerAvailable && delta.sqrMagnitude > .0004f,
-            toleranceM = continueWhenBlocked ? (double?)null : .02,
+            continueWhenBlocked, allowMovement, exceedsTolerance = checkPosition && ownerAvailable && delta.sqrMagnitude > .0004f,
+            externalDisplacement = checkPosition && !rootGoal && ownerAvailable && delta.sqrMagnitude > .0004f,
+            toleranceM = checkPosition ? .02 : (double?)null,
             movementInputBlocked, operationInputBlocked, uiOpen, paused,
             playerState = state == null ? -1 : (int)state.CurrentState,
             autoChase = state?.IsAutoChase, autoRun = state?.IsAutoRun,

@@ -15,6 +15,9 @@ namespace SFM.Actions
         public string ExpressionFile { get; set; }
         internal System.Collections.Generic.IReadOnlyDictionary<int, float> ExpressionWeights { get; set; }
         public string Id="face-fixture", EffectiveIkuClipAsset="";
+        public bool AllowMovement { get; set; }
+        public bool RequiresSitting { get; set; }
+        internal bool UsesPlayerMovement => AllowMovement && !RequiresSitting;
         public bool WriteHipTranslation=true,WriteFaceMorphs=true,KeepGameExpressions=true,Loop;
         public string[] BonePaths=Array.Empty<string>();
     }

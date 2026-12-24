@@ -209,7 +209,7 @@ public sealed partial class ActionDriver : MonoBehaviour
             && state.TransAction == ActionType.None ? state.LastChairSitController : null;
 
     [HideFromIl2Cpp]
-    bool PlaybackWasDisplaced(PlayerController player) => !Definition.RequiresSitting && !session.ContinueWhenBlocked
+    bool PlaybackWasDisplaced(PlayerController player) => !Definition.RequiresSitting && !Definition.UsesPlayerMovement && !session.ContinueWhenBlocked
         && (player.transform.position - session.ExpectedPosition).sqrMagnitude > 0.0004f;
 
     [HideFromIl2Cpp]
@@ -219,9 +219,13 @@ public sealed partial class ActionDriver : MonoBehaviour
         // Native locomotion can generate movement even with no directional input.
         // This gate is independent of the MMD collision response.
         var state = player == null ? null : player.Pca?.PlayerState;
-        if (state != null && state.IsAutoChase) return "auto chase";
-        if (state != null && state.IsAutoRun) return "auto run";
-        return CommonReason(definition, player, uiOpen, allowNativeExit, allowIku);
+        if (!definition.UsesPlayerMovement)
+        {
+            if (state != null && state.IsAutoChase) return "auto chase";
+            if (state != null && state.IsAutoRun) return "auto run";
+        }
+        return CommonReason(definition, player, uiOpen, allowNativeExit, allowIku,
+            providerHandlesMovement: definition.UsesPlayerMovement);
     }
 
     [HideFromIl2Cpp]
@@ -412,7 +416,7 @@ public sealed partial class ActionDriver : MonoBehaviour
                 ActionCancellationDiagnostics.Record(Definition.Id, phase, reason, session.Clock.Elapsed(AudioSettings.dspTime),
                     expected ?? session.ExpectedPosition, available ? Owner.transform.position : default, available,
                     PlayerInputBlocked, NativeOperationInputBlocked, InGameUiManager.Instance?.IsOpenSomeUi == true, session.Clock.Paused,
-                    state, expected.HasValue, session.ContinueWhenBlocked);
+                    state, expected.HasValue, session.ContinueWhenBlocked, Definition.UsesPlayerMovement);
             }
         }
         catch (Exception e) { Plugin.LogSource?.LogWarning("ACTION_CANCEL_DIAGNOSTIC_FAILED "+e.Message); }
@@ -528,10 +532,10 @@ public sealed partial class ActionDriver : MonoBehaviour
                 message => Plugin.LogSource.LogWarning("id=" + id + " " + message));
             var poseTimer = System.Diagnostics.Stopwatch.StartNew();
             session.Pose = loaded.CreatePose(Owner.Pca.Animator.gameObject);
-            session.ContinueWhenBlocked = PlaybackSession.ContinueWhenBlockedFor?.Invoke(session.Pose) == true;
+            session.ContinueWhenBlocked = !definition.UsesPlayerMovement && PlaybackSession.ContinueWhenBlockedFor?.Invoke(session.Pose) == true;
             if (loaded.PropTracks != null)
                 session.Props = new ActionPropPlayback(id, loaded.PropTracks, Owner.Pca.Animator.transform);
-            if (!definition.RequiresSitting && session.Pose is IActionRootMotionPose moving && moving.HasRootMotion)
+            if (!definition.RequiresSitting && !definition.UsesPlayerMovement && session.Pose is IActionRootMotionPose moving && moving.HasRootMotion)
                 session.RootMotion = new ActionRootMotion(Owner.Pca.CharacterController, Owner.transform,
                     () => session.Revision == revision && Playing, session.ContinueWhenBlocked);
             session.SeatedChair = definition.RequiresSitting ? NativeSeatedChair(Owner.Pca.PlayerState) : null;
@@ -550,7 +554,7 @@ public sealed partial class ActionDriver : MonoBehaviour
             ActionPlaybackApi.Publish(definition, true);
             if (session.Revision != revision || !Playing) return;
             Plugin.LogSource.LogInfo("ACTION_STATS id=" + id + " kind=" + definition.NativeKind + " ecstasy=" + session.Stats.EcstasyPerSecond + " dokidoki=" + session.Stats.DokidokiAdd + " moisture=" + session.Stats.MoisturePerSecond + " stamina=" + session.Stats.StaminaPerSecond + " strange=" + session.Stats.Strange + " scale=" + session.Stats.StrangenessScale + " discomfort=" + session.Stats.Discomfort + " pee=" + session.Stats.CanStartPee + " poseMission=" + definition.PoseMission);
-            Plugin.LogSource.LogInfo("ACTION_START id=" + id + " bones=" + session.Pose.BoneCount + " audioDelay=" + definition.AudioDelaySeconds + " poseMs=" + poseTimer.ElapsedMilliseconds + " rootMotion=" + (session.RootMotion != null) + " continueWhenBlocked=" + session.ContinueWhenBlocked);
+            Plugin.LogSource.LogInfo("ACTION_START id=" + id + " bones=" + session.Pose.BoneCount + " audioDelay=" + definition.AudioDelaySeconds + " poseMs=" + poseTimer.ElapsedMilliseconds + " rootMotion=" + (session.RootMotion != null) + " continueWhenBlocked=" + session.ContinueWhenBlocked + " allowMovement=" + definition.UsesPlayerMovement);
         }
         catch (Exception e) { Stop("start failed"); Plugin.LogSource.LogError("ACTION_START_FAILED id=" + id + " " + e); }
     }

@@ -13,7 +13,15 @@ static class FacadeActionQueryPatch { static void Postfix(PlayerFacade __instanc
 [HarmonyPatch(typeof(PlayerStateModel), "get_IsPlayingAction")]
 static class StateActionQueryPatch { static void Postfix(PlayerStateModel __instance, ref bool __result) => __result |= ActionDriver.Current?.Owns(__instance) ?? false; }
 [HarmonyPatch(typeof(PlayerStateModel), "get_IsPlayingSomeNonMoveAction")]
-static class StateNonMoveQueryPatch { static void Postfix(PlayerStateModel __instance, ref bool __result) => __result |= ActionDriver.Current?.Owns(__instance) ?? false; }
+static class StateNonMoveQueryPatch
+{
+    static void Postfix(PlayerStateModel __instance, ref bool __result)
+    {
+        var driver = ActionDriver.Current;
+        if (driver != null && driver.Owns(__instance) && !driver.Definition.UsesPlayerMovement)
+            __result = true;
+    }
+}
 [HarmonyPatch(typeof(PlayerFacade), "CanUseHand")]
 static class ActionHandsPatch
 {

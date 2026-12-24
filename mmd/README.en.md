@@ -60,7 +60,7 @@ Resources prepare in the background. If an action has not appeared, reopen the m
 
 ### Stop, switch, and open menus
 
-Move or select the same action again to stop it. Select another custom action to switch playback. Switching to a native operation or entering a restricted state also stops playback.
+By default, move or select the same action again to stop it. Select another custom action to switch playback. Switching to a native operation or entering a restricted state also stops playback.
 
 When switching from a native pose that allows transitions, resources prepare first, then the native action exits and the custom action starts. Handcuffs, crouching, sitting, and special interactions still follow native rules.
 
@@ -68,7 +68,9 @@ Opening a menu with Tab or Esc preserves the action. If the menu pauses the game
 
 Actions with movement use the game's character controller and retain collision. By default, an obstruction stops playback, and the character stays at the position actually reached. Hair, skirt, and other secondary physics remain under game control.
 
-Turn off auto-follow and auto-run before starting a standalone action. Enabling either mode stops playback even when the character is stationary. This rule also applies when MMD playback continues after collisions.
+By default, auto-follow and auto-run prevent standalone actions from starting and interrupt active playback, regardless of the MMD collision setting.
+
+Set `"allowMovement": true` at the top level of the action’s `action.json` to start or continue playback during manual movement, auto-follow or auto-run. The game controls horizontal movement and turning. Select the action again to stop it. Full-body actions are supported, but overriding leg bones can cause foot sliding. A supplied camera may lose framing. Seated actions keep their chair restrictions.
 
 Enable **Continue when blocked** under **Settings → More Actions → MMD** for the next MMD playback. Collisions still apply. Movement resumes from the actual position without making up lost distance, so the supplied camera may lose framing. External position changes no longer cancel playback, but movement input still does.
 
@@ -292,6 +294,7 @@ Resource paths are relative to action.json and restricted to the motion folder a
 | `stateSpeed` | `1` | Base motion rate. Use a positive finite number such as `1.5` for 1.5× playback. Morphs, lip sync, the companion camera and timed events use motion time. LRC lyrics follow the audio. Music plays at its original speed and `audioDelaySeconds` remains in real seconds. |
 | `useMotionSpeedScale` | `false` | Multiplies `stateSpeed` by the live Animator’s `MotionSpeedScale` to follow the game’s motion speed setting. |
 | `loop` | `false` | Loops character motion. Currently only silent actions can loop; disable music when using `true`. |
+| `allowMovement` | `false` | Use native horizontal movement and allow playback while moving. Independent of `bodyMask`. Ignored for seated actions. |
 | `requirements.requiresHands` | `true` | Requires usable hands. `false` is allowed only with `LowerBody` and `writeFaceMorphs` disabled. |
 | `requirements.posture` | `"Standing"` | `Standing` requires standing. `Any` relaxes the posture requirement. `NativeChair` requires sitting in a native chair. Set `bodyMask` and `bonePaths` separately to choose which bones to animate. |
 | `requirements.frontExposure` | `false` | Uses the native clothing and costume check for front exposure. |
