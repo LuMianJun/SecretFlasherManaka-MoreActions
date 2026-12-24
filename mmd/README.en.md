@@ -60,7 +60,7 @@ Resources prepare in the background. If an action has not appeared, reopen the m
 
 ### Stop, switch, and open menus
 
-By default, move or select the same action again to stop it. Select another custom action to switch playback. Switching to a native operation or entering a restricted state also stops playback.
+By default, move or select the same action again to stop it. When you select another action, the current one keeps playing if the new action is unavailable or its assets are still loading. Switching to a native operation or entering a restricted state also stops playback.
 
 When switching from a native pose that allows transitions, resources prepare first, then the native action exits and the custom action starts. Handcuffs, crouching, sitting, and special interactions still follow native rules.
 

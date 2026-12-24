@@ -50,6 +50,12 @@ public interface IActionClipSource : IActionSource
     AnimationClip Clip { get; }
 }
 
+// An active pose may own the exact resource the next source is waiting for.
+internal interface IActionSourceHandoff
+{
+    bool CanTakeOver(GameObject target, IActionPose current);
+}
+
 public interface IPreparedActionSource
 {
     bool IsPrepared(GameObject target);

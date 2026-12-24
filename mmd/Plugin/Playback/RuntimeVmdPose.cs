@@ -13,6 +13,8 @@ namespace SFM.Mmd;
 public sealed class RuntimeVmdPose : IActionPose,IActionRootMotionPose,IActionFacePose,IActionBodyPose
 {
     readonly RuntimeVmdRig rig;
+    internal bool CanReturnRig(GameObject target, MmdReferencePose reference)
+        => !disposed && rig.Leased && !rig.Retired && rig.IsUsable && rig.target == target && rig.ReferencePose == reference;
     readonly MmdMotion motion,faceMotion;
     readonly UpstreamBodySolver solver;
     readonly MmdAdditionalTracks additional;

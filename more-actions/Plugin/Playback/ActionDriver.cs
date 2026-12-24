@@ -479,12 +479,7 @@ public sealed partial class ActionDriver : MonoBehaviour
         if (request != null)
         {
             if (Definition?.Id == request) Stop("selected again");
-            else
-            {
-                int selected = requestRevision;
-                if (Playing) { Stop("switch action"); if (requestRevision != selected + 1) return; }
-                Start(request);
-            }
+            else Start(request);
         }
         if (!Playing) return;
         bool uiOpen = ui != null && ui.IsOpenSomeUi;
@@ -499,37 +494,61 @@ public sealed partial class ActionDriver : MonoBehaviour
         var definition = ActionRegistry.Get(id);
         if (definition == null) { AbandonNativeExit("action removed"); return; }
         int request = requestRevision;
-        string reason = Reason(definition, Owner, InGameUiManager.Instance != null && InGameUiManager.Instance.IsOpenSomeUi, true);
-        if (reason != null)
+        bool switching = Playing;
+        bool starting = false;
+        try
         {
-            AbandonNativeExit(reason);
-            if (reason == "player unavailable") return;
-            if (reason is "auto chase" or "auto run")
+            string reason = Reason(definition, Owner, InGameUiManager.Instance != null && InGameUiManager.Instance.IsOpenSomeUi, true);
+            if (reason != null)
             {
-                Plugin.LogSource.LogInfo($"ACTION_START_BLOCKED id={id} reason={reason}");
+                AbandonNativeExit(reason);
+                if (reason == "player unavailable") return;
+                if (reason is "auto chase" or "auto run")
+                {
+                    Plugin.LogSource.LogInfo($"ACTION_START_BLOCKED id={id} reason={reason}");
+                    NotifyBlocked(reason);
+                    return;
+                }
+                if (ShowNativePostureWarning(definition)) return;
+                if (!definition.RequiresSitting && definition.RequiresStanding && Owner?.Pca?.PlayerState?.IsSit == true) return;
                 NotifyBlocked(reason);
                 return;
             }
-            if (ShowNativePostureWarning(definition)) return;
-            if (!definition.RequiresSitting && definition.RequiresStanding && Owner?.Pca?.PlayerState?.IsSit == true) return;
-            NotifyBlocked(reason);
-            return;
-        }
-        try
-        {
             if (!ActionAssets.TryGet(definition, out var loaded)) { requests.Request(id); return; }
-            if (definition.RuntimeSource is IPreparedActionSource prepared && !prepared.IsPrepared(Owner.Pca.Animator.gameObject)) { requests.Request(id); return; }
+            var target = Owner.Pca.Animator.gameObject;
+            if (definition.RuntimeSource is IPreparedActionSource prepared && !prepared.IsPrepared(target)
+                && !(switching && prepared is IActionSourceHandoff handoff && handoff.CanTakeOver(target, session.Pose)))
+            {
+                requests.Request(id);
+                return;
+            }
             if (loaded.Audio != null && loaded.Audio.loadState != AudioDataLoadState.Loaded) throw new Exception("Audio still loading; select the action again");
             if (request != requestRevision || !PrepareNativePose(definition, id, request)) return;
             if (request != requestRevision || ActionRegistry.Get(id) != definition) return;
             var resolvedStats = NativeActionStats.Resolve(definition);
-            int revision = ++session.Revision;
+            int revision = 0;
             var eventClip = loaded.Clip ?? (definition.RuntimeSource as IActionClipSource)?.Clip;
             var embedded = !definition.RequiresSitting && definition.UseClipEvents && eventClip != null
                 ? ClipActionEvents.Read(eventClip) : Array.Empty<ActionEventDefinition>();
-            session.Events = new ActionEventRunner(definition, embedded, loaded.Duration,
+            var events = new ActionEventRunner(definition, embedded, loaded.Duration,
                 () => IsCurrentEventPlayback(revision, loaded),
                 message => Plugin.LogSource.LogWarning("id=" + id + " " + message));
+            if (request != requestRevision || ActionRegistry.Get(id) != definition) { events.Dispose(); return; }
+            if (switching)
+            {
+                Stop("switch action");
+                // Stop callbacks may replace the request, player or registration.
+                if (requestRevision != request + 1 || ActionRegistry.Get(id) != definition ||
+                    Owner == null || Owner != PlayerController.Instance || Owner.Pca?.Animator?.gameObject != target ||
+                    externalAction != null)
+                {
+                    events.Dispose();
+                    return;
+                }
+            }
+            starting = true;
+            revision = ++session.Revision;
+            session.Events = events;
             var poseTimer = System.Diagnostics.Stopwatch.StartNew();
             session.Pose = loaded.CreatePose(Owner.Pca.Animator.gameObject);
             session.ContinueWhenBlocked = !definition.UsesPlayerMovement && PlaybackSession.ContinueWhenBlockedFor?.Invoke(session.Pose) == true;
@@ -556,7 +575,13 @@ public sealed partial class ActionDriver : MonoBehaviour
             Plugin.LogSource.LogInfo("ACTION_STATS id=" + id + " kind=" + definition.NativeKind + " ecstasy=" + session.Stats.EcstasyPerSecond + " dokidoki=" + session.Stats.DokidokiAdd + " moisture=" + session.Stats.MoisturePerSecond + " stamina=" + session.Stats.StaminaPerSecond + " strange=" + session.Stats.Strange + " scale=" + session.Stats.StrangenessScale + " discomfort=" + session.Stats.Discomfort + " pee=" + session.Stats.CanStartPee + " poseMission=" + definition.PoseMission);
             Plugin.LogSource.LogInfo("ACTION_START id=" + id + " bones=" + session.Pose.BoneCount + " audioDelay=" + definition.AudioDelaySeconds + " poseMs=" + poseTimer.ElapsedMilliseconds + " rootMotion=" + (session.RootMotion != null) + " continueWhenBlocked=" + session.ContinueWhenBlocked + " allowMovement=" + definition.UsesPlayerMovement);
         }
-        catch (Exception e) { Stop("start failed"); Plugin.LogSource.LogError("ACTION_START_FAILED id=" + id + " " + e); }
+        catch (Exception e)
+        {
+            // Failed preflight has not acquired any session resources.
+            if (starting) Stop("start failed");
+            else if (request == requestRevision) AbandonNativeExit("preflight failed");
+            Plugin.LogSource.LogError("ACTION_START_FAILED id=" + id + " " + e);
+        }
     }
 
     [HideFromIl2Cpp]

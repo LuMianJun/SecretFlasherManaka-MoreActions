@@ -9,7 +9,7 @@ using SFM.Mmd.Upstream;
 namespace SFM.Mmd;
 
 // This source shares immutable sparse keys; each playback owns a solver.
-public sealed class RuntimeVmdSource : IActionSource, IPreparedActionSource
+public sealed class RuntimeVmdSource : IActionSource, IPreparedActionSource, IActionSourceHandoff
 {
     static readonly Lazy<HashSet<string>> supportedNames=new(BuildSupportedNames);
     static HashSet<string> BuildSupportedNames()
@@ -37,6 +37,8 @@ public sealed class RuntimeVmdSource : IActionSource, IPreparedActionSource
     internal string SkeletonKey => MmdRigCache.SkeletonKey(ReferencePose);
     internal MmdReferencePose ReferencePose { get; }
     internal void Prepare(GameObject target) => MmdRigCache.Prepare(target, ReferencePose);
+    bool IActionSourceHandoff.CanTakeOver(GameObject target, IActionPose current)
+        => current is RuntimeVmdPose pose && pose.CanReturnRig(target, ReferencePose);
     public bool IsPrepared(GameObject target) => MmdRigCache.IsPrepared(target, ReferencePose);
     public RuntimeVmdSource(string vmdPath, MmdReferencePose referencePose = MmdReferencePose.A)
         : this(vmdPath, referencePose, null) { }
