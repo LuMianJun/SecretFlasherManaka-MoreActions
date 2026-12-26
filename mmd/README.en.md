@@ -157,6 +157,10 @@ You can edit the file in a text editor and copy the examples below. Save it as `
 
 The default is 1; 0 mutes music. The in-game action music volume also applies.
 
+The player scans decoded samples in blocks while loading. It reserves 1 dB of sample headroom at maximum game master and BGM gain. It attenuates high peaks across the whole track without boosting quiet tracks. The trim stays constant during playback. Both the action’s `volume` and the Action music volume slider still apply. The original mixer and audio files are unchanged.
+
+When samples are unavailable, the player applies a conservative trim and logs `ACTION_MUSIC_PEAK_FALLBACK`. Protection applies to one track. Other sounds playing at the same time can still clip the combined output.
+
 #### Keep the downloaded filenames
 
 ```json

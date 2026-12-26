@@ -6,6 +6,7 @@
     <AssemblyName>SFM.MoreActions</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Plugin/Playback/MusicGain.cs" Link="MusicGain.cs" />
     <Compile Include="../Plugin/Import/ActionConfiguration.cs" Link="ActionConfiguration.cs" />
     <Compile Include="../Plugin/Import/ActionIkuAssets.cs" Link="ActionIkuAssets.cs" />
     <Compile Include="../Plugin/Actions/ActionStats.cs" Link="ActionStats.cs" />

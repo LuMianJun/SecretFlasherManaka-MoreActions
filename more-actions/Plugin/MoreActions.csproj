@@ -38,6 +38,8 @@
   <!-- Preserve the existing Harmony patch declaration order when adding files. -->
   <ItemGroup>
     <Compile Include="Import/ActionAssets.cs" />
+    <Compile Include="Import/AudioPeakScan.cs" />
+    <Compile Include="Playback/MusicGain.cs" />
     <Compile Include="Import/ActionIkuAssets.cs" />
     <Compile Include="Import/NativeAudioLoad.cs" />
     <Compile Include="Rig/ActionPose.cs" />

@@ -563,9 +563,7 @@ public sealed partial class ActionDriver : MonoBehaviour
             {
                 if (session.Audio == null) { session.Audio = gameObject.AddComponent<AudioSource>(); session.Audio.playOnAwake = false; session.Audio.spatialBlend = 0; session.Audio.pitch = 1; session.Audio.loop = false; }
                 session.Audio.Stop(); session.Audio.clip = loaded.Audio; session.Audio.outputAudioMixerGroup = null;
-                var options = UnityEngine.Object.FindObjectOfType<UiOptionApplyer>();
-                if (options?.audioMixer != null) { var groups = options.audioMixer.FindMatchingGroups("Bgm"); if (groups.Length > 0) session.Audio.outputAudioMixerGroup = groups[0]; }
-                session.Action = loaded; UpdateVolume(); session.Audio.PlayScheduled(session.Clock.AudioStartDsp);
+                session.Action = loaded; UpdateVolume(startingAudio: true); session.Audio.PlayScheduled(session.Clock.AudioStartDsp);
             }
             session.Stats = resolvedStats;
             session.Action = loaded; session.ExpectedPosition = Owner.transform.position; session.ApplyFrame = -1;
@@ -604,14 +602,54 @@ public sealed partial class ActionDriver : MonoBehaviour
         MessagePanelView.AddMessage(text, MessagePanelView.MessageType.Log);
     }
 
+    int nextMusicRouteFrame;
+    bool reportedRouteError;
+
     [HideFromIl2Cpp]
-    void UpdateVolume()
+    bool BindMusicMixer()
     {
-        if (session.Audio == null || session.Action == null) return;
-        float volume = Mathf.Clamp01(Plugin.Volume.Value) * session.Action.Definition.Volume;
-        if (session.Audio.outputAudioMixerGroup == null && GameState.OptionData != null)
-            volume *= Mathf.Clamp01(GameState.OptionData.SoundMaster100 / 100f * 1.995262f) * Mathf.Clamp01(GameState.OptionData.SoundBgm100 / 100f * 1.995262f);
-        session.Audio.volume = volume;
+        try
+        {
+            var assets = AssetReferencer.Instance;
+            var mixer = assets == null ? null : assets.AudioMixer;
+            if (mixer == null) return false;
+            foreach (var group in mixer.FindMatchingGroups("Bgm"))
+            {
+                if (group == null || group.name != "Bgm") continue;
+                session.Audio.outputAudioMixerGroup = group;
+                return session.Audio.outputAudioMixerGroup != null;
+            }
+        }
+        catch (Exception e)
+        {
+            if (!reportedRouteError) Plugin.LogSource.LogWarning("ACTION_MUSIC_ROUTE_FAILED " + e.Message);
+            reportedRouteError = true;
+        }
+        return false;
+    }
+
+    [HideFromIl2Cpp]
+    void UpdateVolume(bool startingAudio = false)
+    {
+        var action = session.Action;
+        var source = session.Audio;
+        if (source == null || action?.Audio == null) return;
+        bool routed = source.outputAudioMixerGroup != null;
+        bool log = startingAudio;
+        if (!routed && (startingAudio || Time.frameCount >= nextMusicRouteFrame))
+        {
+            nextMusicRouteFrame = Time.frameCount + 60;
+            routed = BindMusicMixer();
+            log |= routed;
+        }
+        float level = Mathf.Clamp01(Plugin.Volume.Value) * action.Definition.Volume * action.MusicTrim;
+        // Only the direct path needs game slider gain in software.
+        var options = GameState.OptionData;
+        source.volume = !routed && options != null
+            ? MusicGain.Direct(level, options.SoundMaster100, options.SoundBgm100) : level;
+        if (log)
+            Plugin.LogSource.LogInfo(FormattableString.Invariant(
+                $"ACTION_MUSIC_ROUTE id={action.Definition.Id} route={(routed ? "Bgm" : "direct")} pack={action.Definition.Volume:R} global={Plugin.Volume.Value:R} trim={action.MusicTrim:R} source={source.volume:R}"));
     }
 
     [HideFromIl2Cpp]

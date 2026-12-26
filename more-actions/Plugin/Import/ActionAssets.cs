@@ -14,6 +14,7 @@ internal static class ActionAssets
         internal LoadedAction Assets;
         internal WaveAudio.Loader Wave;
         internal NativeAudioLoad NativeAudio;
+        internal AudioPeakScan PeakScan;
         internal Exception Error;
         internal bool Ready;
         internal bool OwnsBundleAssets = true;
@@ -136,6 +137,17 @@ internal static class ActionAssets
             }
             if (entry.Assets.Audio != null && entry.Assets.Audio.loadState == AudioDataLoadState.Failed) throw new Exception("Audio data failed to load");
             if (entry.Assets.Audio != null && entry.Assets.Audio.loadState != AudioDataLoadState.Loaded) return;
+            if (entry.Assets.Audio != null)
+            {
+                var scan = entry.PeakScan ??= new AudioPeakScan();
+                if (!scan.Step(entry.Assets.Audio)) return;
+                entry.Assets.MusicTrim = MusicGain.Trim(scan.Peak);
+                if (scan.Fallback != null)
+                    Plugin.LogSource.LogWarning("ACTION_MUSIC_PEAK_FALLBACK id=" + definition.Id + " reason=" + scan.Fallback);
+                Plugin.LogSource.LogInfo(FormattableString.Invariant(
+                    $"ACTION_MUSIC_PEAK id={definition.Id} peak={scan.Peak:R} measured={scan.Fallback == null} trim={entry.Assets.MusicTrim:R}"));
+                entry.PeakScan = null;
+            }
             entry.Ready = true;
             if (entries.TryGetValue(definition.Id, out var live) && ReferenceEquals(live, entry))
             {

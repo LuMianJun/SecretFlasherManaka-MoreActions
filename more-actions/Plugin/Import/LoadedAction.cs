@@ -16,6 +16,7 @@ internal sealed class LoadedAction
     internal UnityEngine.Object[] PropAssets { get; set; }
     internal AnimationClip IkuClip;
     internal AudioClip Audio;
+    internal float MusicTrim = 1f;
     internal bool IsValid => Definition.RuntimeSource != null || Clip != null;
     internal float Duration => Definition.RuntimeSource?.Duration ?? Clip.length;
     internal IActionPose CreatePose(GameObject target) => Definition.RuntimeSource?.CreatePose(target, Definition)

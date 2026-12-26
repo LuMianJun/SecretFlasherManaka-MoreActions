@@ -35,6 +35,21 @@ try
         Check(upload.Clip.MaxTransfer<=262144,"Main-thread transfer is bounded to one MiB");
         var clip=upload.Clip; upload.Dispose(); Check(clip.Destroyed,"Interrupted/owned upload releases its clip");
     }
+    var probeClip = AudioClip.Create("peak-tail", 262148, 2, 44100, false);
+    probeClip.Data[^1] = -1.25f;
+    var scan = new AudioPeakScan();
+    Check(!scan.Step(probeClip), "A long scan yields even on a fast frame");
+    while(!scan.Step(probeClip)) {}
+    Check(scan.Fallback == null && scan.Peak == 1.25f, "Stereo scan covers the negative peak at the final sample");
+    Check(MusicGain.Trim(.1f)==1 && MusicGain.Trim(0)==1, "Quiet and silent tracks never get boosted");
+    var trim=MusicGain.Trim(scan.Peak);
+    Check(Math.Abs(trim*scan.Peak*3.9810717f-.89125094f)<.00001f, "One dB sample headroom at maximum game gain");
+    Check(MusicGain.Direct(trim,0,100)==0 && MusicGain.Direct(trim,100,0)==0, "Direct playback respects mute");
+    Check(Math.Abs(MusicGain.Direct(.5f*trim,100,100)/MusicGain.Direct(trim,50,50)-2f)<.00001f, "Direct gain follows the game and preserves per-pack scaling");
+    probeClip.loadType=AudioClipLoadType.Streaming;
+    var unreadable=new AudioPeakScan();
+    Check(unreadable.Step(probeClip) && unreadable.Fallback!=null && MusicGain.Trim(unreadable.Peak)<.2f, "Streaming audio keeps conservative headroom");
+
     string cachedPath=Wave("cached",true,false,524296); var cached=Definition("cached",cachedPath);
     var nativeWav=new UnityEngine.Networking.UnityWebRequest
     {
@@ -133,8 +148,16 @@ namespace UnityEngine
     public struct Vector3 { public float x,y,z; }
     public enum HideFlags { DontUnloadUnusedAsset = 32, HideAndDontSave = 61 }
     public enum AudioDataLoadState { Loaded,Loading,Failed,Unloaded }
+    public enum AudioClipLoadType { DecompressOnLoad, CompressedInMemory, Streaming }
     public sealed class AudioClip : Object
     {
+        public AudioClipLoadType loadType {get; set;}
+        public bool GetData(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<float> buffer, int offset)
+        {
+            Boundary.UnityCall();
+            Data.AsSpan(offset * Channels, buffer.Length).CopyTo(buffer.AsSpan());
+            return true;
+        }
         public string name; public float[] Data; public int Channels,MaxTransfer; public float length; public AudioDataLoadState loadState=AudioDataLoadState.Loaded;
         public int samples => Data.Length / Channels;
         public int channels => Channels;

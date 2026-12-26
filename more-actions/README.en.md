@@ -355,6 +355,10 @@ External file paths are relative to the JSON and restricted to its directory and
 
 #### Music and timing
 
+The player scans decoded samples in blocks while loading. It reserves 1 dB of sample headroom at maximum game master and BGM gain. It attenuates high peaks across the whole track without boosting quiet tracks. The trim stays constant during playback. Both the action’s `volume` and the Action music volume slider still apply. The original mixer and audio files are unchanged.
+
+When samples are unavailable, the player applies a conservative trim and logs `ACTION_MUSIC_PEAK_FALLBACK`. Protection applies to one track. Other sounds playing at the same time can still clip the combined output.
+
 | Parameter | Default | Meaning and limits |
 | --- | --- | --- |
 | `audioFile` | Empty string | External WAV or MP3 path. WAV supports mono/stereo PCM16 or float32; MP3 uses native game decoding. Omitted or empty means no external music. Unity actions do not automatically search for BGM files. |

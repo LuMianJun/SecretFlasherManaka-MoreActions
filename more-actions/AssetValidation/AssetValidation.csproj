@@ -6,6 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Plugin/Import/NativeAudioLoad.cs" Link="NativeAudioLoad.cs" />
+    <Compile Include="../Plugin/Import/AudioPeakScan.cs" Link="AudioPeakScan.cs" />
+    <Compile Include="../Plugin/Playback/MusicGain.cs" Link="MusicGain.cs" />
     <Compile Include="../Plugin/Import/ActionAssets.cs" Link="ActionAssets.cs" />
     <Compile Include="../Plugin/Import/ActionIkuAssets.cs" Link="ActionIkuAssets.cs" />
     <Compile Include="../Plugin/Import/UnityActionIdentity.cs" Link="UnityActionIdentity.cs" />

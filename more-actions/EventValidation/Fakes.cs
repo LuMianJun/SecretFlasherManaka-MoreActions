@@ -145,7 +145,7 @@ namespace UnityEngine
     public static class AudioSettings { public static double dspTime; }
     public enum AudioDataLoadState { Loaded }
     public sealed class AudioClip : Object { public float length; public AudioDataLoadState loadState = AudioDataLoadState.Loaded; }
-    public sealed class AudioMixerGroup {}
+    public sealed class AudioMixerGroup { public string name = "Bgm"; }
     public sealed class AudioMixer { public AudioMixerGroup[] FindMatchingGroups(string name) => Array.Empty<AudioMixerGroup>(); }
     public sealed class AudioSource : Object
     {
@@ -187,6 +187,7 @@ namespace ExposureUnnoticed2.Master.Action { public enum ActionType { None=-1, S
 namespace ExposureUnnoticed2.Object3D.ScenePlops.ChairSitController { public sealed class ChairSitController {} }
 namespace ExposureUnnoticed2.Object3D.IngameManager
 {
+    public sealed class AssetReferencer { public static AssetReferencer Instance; public UnityEngine.AudioMixer AudioMixer; }
     public sealed class InGameManager
     {
         public static InGameManager Instance = new();
@@ -396,6 +397,7 @@ namespace SFM.Actions
     internal sealed class MotionFaceCamera { public bool Begin(ExposureUnnoticed2.Object3D.Player.Scripts.PlayerController owner) => owner != null; public void RefreshAfterPose() {} public void End() {} public bool ShouldDefer(ExposureUnnoticed2.Object3D.Camera.FaceCameraController camera) => true; }
     internal sealed class LoadedAction
     {
+        public float MusicTrim = 1f;
         internal ActionPropTrackDefinition[] PropTracks => Definition?.PropTracks is { Length: > 0 } tracks ? tracks : null;
         public ActionDefinition Definition; public UnityEngine.AudioClip Audio; public UnityEngine.AnimationClip Clip; public float Duration = 1;
         public TestPose LastPose;public IActionPose NextPose;public Exception CreateError;public int Creates;
