@@ -11,7 +11,7 @@ Custom actions, Unity animation bundle import, MMD playback, and optional NPC sp
 
 | Plugin | Version | Purpose |
 | --- | --- | --- |
-| More Actions | 1.10.0 | Radial-menu playback, Unity animation bundle import, native animation replacements, and in-game settings. |
+| More Actions | 1.10.1 | Radial-menu playback, Unity animation bundle import, native animation replacements, and in-game settings. |
 | MMD | 1.8.0 | Direct VMD playback with separate expressions, lips, music, camera tracks, and timed lyrics. Requires More Actions. |
 | NPC Spectators | 1.0.1 | Lets eligible ordinary pedestrians approach and watch. Can be used independently. |
 
