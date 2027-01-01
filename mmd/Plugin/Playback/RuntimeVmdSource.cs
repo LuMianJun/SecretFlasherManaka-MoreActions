@@ -36,6 +36,7 @@ public sealed class RuntimeVmdSource : IActionSource, IPreparedActionSource, IAc
     public int UnsupportedAnimatedTracks { get; }
     internal string SkeletonKey => MmdRigCache.SkeletonKey(ReferencePose);
     internal MmdReferencePose ReferencePose { get; }
+    internal bool DisableLegIK { get; init; }
     internal void Prepare(GameObject target) => MmdRigCache.Prepare(target, ReferencePose);
     bool IActionSourceHandoff.CanTakeOver(GameObject target, IActionPose current)
         => current is RuntimeVmdPose pose && pose.CanReturnRig(target, ReferencePose);
@@ -62,5 +63,5 @@ public sealed class RuntimeVmdSource : IActionSource, IPreparedActionSource, IAc
         }
     }
     public IActionPose CreatePose(GameObject target, ActionDefinition definition)
-        => new RuntimeVmdPose(target, definition, motion, ReferencePose, faceMotion);
+        => new RuntimeVmdPose(target, definition, motion, ReferencePose, faceMotion, DisableLegIK);
 }

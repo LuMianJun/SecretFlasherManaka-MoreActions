@@ -82,6 +82,8 @@ Enable **Continue when blocked** under **Settings → More Actions → MMD** for
 
 Leg and toe IK retain UnityVMDPlayer's architecture with confirmed corrections to target accuracy, native reference axes and sampling state. The solve uses the character's actual bone segments and preserves authored crouching, raised feet, jumps, kneeling and hip motion. The plugin adds no leg stretching or floor snapping.
 
+If the motion author asks you to turn off IK, add `"disableLegIK": true` at the top level of that motion’s `action.json` and reload actions. The player uses the leg rotations in the VMD directly. Keep the default for motions that rely on foot IK for placement.
+
 The game adapter keeps separate center, groove, waist, upper-body and lower-body controls. It reads explicit zero foot translations and samples foot and toe IK switches at the playback time. Contact positions can still differ between models, and some sitting or hand/foot contact poses may clip through the floor. Character movement collision does not provide limb avoidance.
 
 ### In-game settings
@@ -225,6 +227,7 @@ This overview uses the folder `MyDance` and shows the filenames used by automati
   "description": "",
   "vmdFile": "motion.vmd",
   "referencePose": "A",
+  "disableLegIK": false,
   "audioFile": "BGM.wav",
   "faceVmdFile": "face.vmd",
   "lipVmdFile": "lip.vmd",
@@ -291,6 +294,7 @@ All fields have defaults; specify only what you need. Quote filenames and text w
 | `lipVmdFile` | `lip.vmd` if present | Separate lip VMD, such as `"lipVmdFile": "lips.vmd"`. Only supported mouth channels apply, overriding matching main and expression channels last. Empty disables this layer. A file error or lack of supported mouth tracks warns and retains preceding layers. |
 | `cameraVmdFile` | `camera.vmd` if present | Supplied camera VMD, such as `"cameraVmdFile": "camera-custom.vmd"`. Empty disables it. File errors warn and skip the camera while motion and music continue. Takes priority over legacy `camera.vmdFile`. |
 | `lyricsFile` | `lyrics.lrc` if present | UTF-8 lyrics, such as `"lyricsFile": "song.lrc"`. Empty disables lyrics. Loaded only with music; file errors warn and skip lyrics. |
+| `disableLegIK` | `false` | Disables foot and toe IK on both sides for the entire motion, overriding VMD switches. By default, playback follows the VMD switches and starts with IK on when no switch is recorded. |
 | `referencePose` | `"A"` | Reference pose for the generated skeleton. `"A"` calibrates upper arms roughly 30° downward; `"T"` retains the game's bind reference. Field and value are case-insensitive; only A/T strings are accepted. Affects the virtual skeleton, not the game mesh's bind data. |
 
 Resource paths are relative to action.json and restricted to the motion folder and its subdirectories, such as `"music/BGM.wav"`.

@@ -36,7 +36,7 @@ public sealed class RuntimeVmdPose : IActionPose,IActionRootMotionPose,IActionFa
 
     public RuntimeVmdPose(GameObject target,ActionDefinition action,MmdMotion keys,MmdReferencePose referencePose=MmdReferencePose.A)
         :this(target,action,keys,referencePose,null){}
-    internal RuntimeVmdPose(GameObject target,ActionDefinition action,MmdMotion keys,MmdReferencePose referencePose,MmdMotion faceKeys)
+    internal RuntimeVmdPose(GameObject target,ActionDefinition action,MmdMotion keys,MmdReferencePose referencePose,MmdMotion faceKeys,bool disableLegIK=false)
     {
         rig=MmdRigCache.Rent(target,referencePose);faceMotion=faceKeys??keys;
         try
@@ -44,7 +44,8 @@ public sealed class RuntimeVmdPose : IActionPose,IActionRootMotionPose,IActionFa
             motion=rig.BindMotion(keys);
             foreach(string path in action.BonePaths)
                 if(!rig.bindings.Any(b=>b.path==path))throw new InvalidDataException("MMD target bone missing: "+path);
-            solver=new UpstreamBodySolver(rig.avatar,motion,referencePose==MmdReferencePose.A,controlWaistPivot:rig.ControlWaistPivot);
+            solver=new UpstreamBodySolver(rig.avatar,motion,referencePose==MmdReferencePose.A,controlWaistPivot:rig.ControlWaistPivot)
+                { DisableLegIK=disableLegIK };
             additional=new MmdAdditionalTracks(rig,motion,action);
             if(additional.HasBeforeIk)
             {
@@ -65,7 +66,7 @@ public sealed class RuntimeVmdPose : IActionPose,IActionRootMotionPose,IActionFa
             }
             BoneCount=count;body=new ActionBodyPoseLease(target,rig.bindings.Where((b,i)=>write[i]).Select(b=>b.live));
             var unsupported=UpstreamMotionSupport.Tracks(motion).Where(p=>!UpstreamMotionSupport.Contains(p.Key)&&!additional.ContainsTrack(p.Key)&&!motion.ResolvedAliases.Contains(p.Key)&&MmdBoneMap.Animated(p.Value)).Select(p=>p.Key).OrderBy(n=>n,StringComparer.Ordinal);
-            global::Plugin.LogSource?.LogInfo("MMD_BONES_BOUND id="+action.Id+" solver=UnityVMDPlayer@2cee8abd targetBones="+rig.bindings.Count+" controlled="+count+" unsupportedAnimated="+string.Join(",",unsupported));
+            global::Plugin.LogSource?.LogInfo("MMD_BONES_BOUND id="+action.Id+" solver=UnityVMDPlayer@2cee8abd targetBones="+rig.bindings.Count+" controlled="+count+" disableLegIK="+solver.DisableLegIK+" unsupportedAnimated="+string.Join(",",unsupported));
             if(action.WriteFaceMorphs)
             {
                 face=new ActionFaceMorphLayer(target,action);

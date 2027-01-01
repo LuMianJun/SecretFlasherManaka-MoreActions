@@ -9,7 +9,7 @@ using SFM.Actions;
 namespace SFM.Mmd;
 
 internal sealed record MmdActionPack(ActionDefinition Action, string Directory, string Json,
-    string MotionPath, MmdReferencePose ReferencePose);
+    string MotionPath, MmdReferencePose ReferencePose, bool DisableLegIK);
 
 // Discovery and defaults are shared by manifest and folder-only imports.
 internal static class MmdActionPacks
@@ -30,7 +30,7 @@ internal static class MmdActionPacks
         string json = File.Exists(manifest) ? File.ReadAllText(manifest) : "{}";
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
-        CheckFields(root, "id", "displayName", "description", "vmdFile", "audioFile", "faceVmdFile", "lipVmdFile", "cameraVmdFile", "lyricsFile", "referencePose",
+        CheckFields(root, "id", "displayName", "description", "vmdFile", "audioFile", "faceVmdFile", "lipVmdFile", "cameraVmdFile", "lyricsFile", "referencePose", "disableLegIK",
             "audioDelaySeconds", "volume", "loop", "stateSpeed", "useMotionSpeedScale", "requirements", "requiresHands", "requiresStanding", "requiresSitting", "requiresFrontExposure", "bodyMask", "expressionFile",
             "allowMovement", "writeHipTranslation", "writeFaceMorphs", "keepGameExpressions", "followFaceCamera", "showInRing", "bonePaths", "camera",
             "events", "onStart", "onFinish", "onCancel", "useClipEvents", "nativeKind", "stats", "poseMission", "ecstasyPerSecond", "dokidokiAdd", "moisturePerSecond",
@@ -55,7 +55,14 @@ internal static class MmdActionPacks
                 _ => throw new ArgumentException("referencePose must be A or T")
             };
         }
-        return new MmdActionPack(action, directory, json, PackFile(directory, motion), referencePose);
+        bool disableLegIK = false;
+        if (TryField(root, "disableLegIK", out var legIK))
+        {
+            if (legIK.ValueKind != JsonValueKind.True && legIK.ValueKind != JsonValueKind.False)
+                throw new ArgumentException("disableLegIK must be a boolean");
+            disableLegIK = legIK.GetBoolean();
+        }
+        return new MmdActionPack(action, directory, json, PackFile(directory, motion), referencePose, disableLegIK);
     }
 
     internal static bool TryField(JsonElement root, string name, out JsonElement value)

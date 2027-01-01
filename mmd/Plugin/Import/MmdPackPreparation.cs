@@ -70,7 +70,10 @@ public sealed class MmdPackPreparation : MonoBehaviour
                 try { face = ReadFace(pack.Directory, pack.Json); } catch (Exception e) { faceError = e; }
                 MmdMotion lip = null; Exception lipError = null;
                 try { lip = ReadLip(pack.Directory, pack.Json); } catch (Exception e) { lipError = e; }
-                var source = new RuntimeVmdSource(pack.MotionPath, pack.ReferencePose, face, lip);
+                var source = new RuntimeVmdSource(pack.MotionPath, pack.ReferencePose, face, lip)
+                {
+                    DisableLegIK = pack.DisableLegIK
+                };
                 CameraPack camera = null; Exception cameraError = null; string cameraWarning = null;
                 try { camera = MmdCameraPacks.Read(pack.Directory, pack.Json, message => cameraWarning = message); } catch (Exception e) { cameraError = e; }
                 MmdLyricTrack lyrics = null; Exception lyricsError = null;

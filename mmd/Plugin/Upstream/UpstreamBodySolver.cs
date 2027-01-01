@@ -31,6 +31,7 @@ internal sealed class UpstreamBodySolver : IDisposable
     bool disposed;
     readonly TransformState[] initialState;
     internal bool UseParentOfAll { get; set; }=true;
+    internal bool DisableLegIK { get; init; }
     internal IReadOnlyDictionary<BoneNames,Transform> Bones=>humanBoneTransformDictionary;
     internal Transform Root=>Animator.transform;
     internal VMDReader Reader=>VMDReader;
@@ -276,6 +277,8 @@ internal sealed class UpstreamBodySolver : IDisposable
         if (boneGhost != null) { boneGhost.GhostParentOfAll(); }
         if (boneGhost != null) { boneGhost.GhostAllChildren(); }
         BeforeIk?.Invoke(frameNumber);
+        // Keep authored FK even when the VMD lacks a frame-zero IK-off key.
+        if (DisableLegIK) return;
         if (leftFootIK != null) { leftFootIK.IK(frameNumber); }
         if (rightFootIK != null) { rightFootIK.IK(frameNumber); }
         if (leftFootIK != null) { leftFootIK.InterpolateIK(frameNumber); }
