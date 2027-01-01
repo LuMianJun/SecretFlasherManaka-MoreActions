@@ -268,7 +268,7 @@ Set `bundle` and the character's `clipAsset` in `action.json`. Include the chara
 | --- | --- | --- |
 | `prefabAsset` | Required | Unique asset name or full path in the bundle. Multiple tracks can share a prefab. |
 | `clipAsset` | Omitted | Optional non-Humanoid animation clip with curves relative to the prefab root. Omit it for a static pose. |
-| `bonePath` | Omitted | Full path from `body-bones.json`. The prop follows the bone's position and rotation. Author offsets in that local frame. Omitting the field anchors the prop to the character's position and orientation at playback start. |
+| `bonePath` | Omitted | Full path from `body-bones.json`. The prop follows the bone's position and rotation. Author the model and bone-local offsets at the default height of 160 cm. Playback scales both by the current height in cm divided by 160. Omit this field to anchor the prop at the character's starting position and orientation with no height scaling. |
 | `showInBodyCamera` | `false` | Include the prop in the body camera. |
 | `showInFaceCamera` | `false` | Include the prop in the face camera, independently of the `followFaceCamera` tracking option. |
 

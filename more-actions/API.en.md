@@ -48,7 +48,7 @@ If your mod supplies a dedicated IKU animation, set `hasIku: true` and retain `r
 
 ### Register an action with props
 
-More Actions 1.9.0 adds `ActionDefinition.PropTracks`, an empty `ActionPropTrackDefinition[]` by default. Before calling `ActionRegistry.Register`, set each track's `PrefabAsset` and optionally `ClipAsset`, `BonePath`, `ShowInBodyCamera` and `ShowInFaceCamera`. Assets come from the action's Unity bundle. Sources registered through `RegisterRuntime` manage their own props. [Prop track configuration](README.en.md#prop-tracks)
+More Actions 1.9.0 adds `ActionDefinition.PropTracks`, an empty `ActionPropTrackDefinition[]` by default. Before calling `ActionRegistry.Register`, set each track's `PrefabAsset` and optionally `ClipAsset`, `BonePath`, `ShowInBodyCamera` and `ShowInFaceCamera`. Assets come from the action's Unity bundle. For tracks with a `BonePath`, author the model and local offsets at 160 cm. Playback scales both to the player's current height automatically. Sources registered through `RegisterRuntime` manage their own props. [Prop track configuration](README.en.md#prop-tracks)
 
 ## Observe playback
 
@@ -59,6 +59,7 @@ More Actions 1.9.0 adds `ActionDefinition.PropTracks`, an empty `ActionPropTrack
 - **Released 1.7.0** provides the `TryBeginAction` signature shown above. External sessions read the arousal rate from `ecstasyPerSecond` or the `nativeKind` preset.
 - **1.7.1** retains the original overload and adds one that takes `ExternalActionOptions` and `ExternalActionProfile[]`. The bicycle uses it to manage pedaling and saddle-use effects within one ride session.
 - **1.8.0** supports registering actions for native chairs. External sessions read their supported settings from `action.json`, which can also hold caller-specific settings.
+- **1.10.2** scales models and local offsets for tracks with a `BonePath` relative to a height of 160 cm. The configuration fields are unchanged.
 - **1.10.0** adds `ActionDefinition.AllowMovement` (default `false`) for native movement during standalone playback and `ActionBodyMask.HeadAndArms` for the 40 core neck, head, shoulder, arm and finger bones. The options are independent and do not change external session movement rules.
 - **1.9.0** adds multiple prop tracks for standalone Unity actions. If you cache action definitions, listen for `ActionRegistry.Changed` and look them up again by ID after a reload.
 

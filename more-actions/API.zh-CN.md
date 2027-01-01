@@ -48,7 +48,7 @@ if (session == null) return;
 
 ### 注册带道具的动作
 
-更多动作 1.9.0 新增的 `ActionDefinition.PropTracks` 接受 `ActionPropTrackDefinition[]`，默认为空数组。调用 `ActionRegistry.Register` 前设置 `PrefabAsset`，按需填写 `ClipAsset`、`BonePath`、`ShowInBodyCamera` 和 `ShowInFaceCamera`。资源来自该动作的 Unity Bundle。通过 `RegisterRuntime` 注册的来源需自行管理道具。[道具轨道配置](README.zh-CN.md#道具轨道)
+更多动作 1.9.0 新增的 `ActionDefinition.PropTracks` 接受 `ActionPropTrackDefinition[]`，默认为空数组。调用 `ActionRegistry.Register` 前设置 `PrefabAsset`，按需填写 `ClipAsset`、`BonePath`、`ShowInBodyCamera` 和 `ShowInFaceCamera`。资源来自该动作的 Unity Bundle。指定 `BonePath` 时，请按默认身高 160 厘米制作道具。播放器会按当前身高缩放模型和局部位移，调用方无需预先缩放。通过 `RegisterRuntime` 注册的来源需自行管理道具。[道具轨道配置](README.zh-CN.md#道具轨道)
 
 ## 读取播放进度
 
@@ -59,6 +59,7 @@ if (session == null) return;
 - **已发布的 1.7.0** 提供上面示例中的 `TryBeginAction`。外部会话可读取 `ecstasyPerSecond`，也可以用 `nativeKind` 取得预设速率。
 - **1.7.1** 保留旧重载，并新增接收 `ExternalActionOptions` 和 `ExternalActionProfile[]` 的重载。自行车用它在一次骑行里分别管理踩踏和座椅使用的属性。
 - **1.8.0** 支持注册原版椅子上的坐姿动作。外部会话只读取自身支持的配置字段，调用方可以在同一份 `action.json` 保留自有配置。
+- **1.10.2** 指定 `BonePath` 的道具按角色身高缩放模型和局部位移。挂点以 160 厘米为基准，配置字段不变。
 - **1.10.0** 新增 `ActionDefinition.AllowMovement`（默认 `false`）和 `ActionBodyMask.HeadAndArms`。前者允许独立动作使用原版移动，后者选择头颈、双肩、双臂和手指的 40 根主要骨骼。两项可以独立使用，不改变外部会话的移动规则。
 - **1.9.0** 支持为独立 Unity 动作注册多条道具轨道。动作包重新加载后，如需缓存动作定义，请监听 `ActionRegistry.Changed` 并按 ID 重新查询。
 

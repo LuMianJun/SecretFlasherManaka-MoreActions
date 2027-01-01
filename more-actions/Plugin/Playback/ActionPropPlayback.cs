@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using UnityEngine;
+using ExposureUnnoticed2.Object3D.Player.Scripts;
 using Object = UnityEngine.Object;
 
 namespace SFM.Actions;
@@ -13,6 +14,8 @@ internal sealed class ActionPropPlayback : IDisposable
     readonly GameObject root;
     readonly Instance[] instances;
     ActionPropCameraViews cameraViews;
+    readonly bool hasAnchors;
+    float appliedHeightScale;
     bool sampled;
 
     internal ActionPropPlayback(string actionId, LoadedPropTrack[] tracks, Transform actor)
@@ -25,7 +28,8 @@ internal sealed class ActionPropPlayback : IDisposable
         Object unparented = null;
         try
         {
-            var bones = Array.Exists(tracks, track => track.BonePath != null)
+            hasAnchors = Array.Exists(tracks, track => track.BonePath != null);
+            var bones = hasAnchors
                 ? MotionSkeleton.ResolveBones(actor) : null;
             for (int i = 0; i < tracks.Length; i++)
             {
@@ -90,9 +94,23 @@ internal sealed class ActionPropPlayback : IDisposable
 
     internal void UpdateAnchors()
     {
+        if (!hasAnchors) return;
+        var heightScale = PlayerController.Instance?.Pca?.PlayerBodyCustomizeAdjuster?.HeightScale ?? 1f;
+        if (!(heightScale > 0f) || float.IsInfinity(heightScale)) heightScale = 1f;
+        bool resized = heightScale != appliedHeightScale;
         foreach (var instance in instances)
-            if (instance.Bone != null)
-                instance.Pivot.SetPositionAndRotation(instance.Bone.position, instance.Bone.rotation);
+        {
+            if (instance.Bone == null) continue;
+            instance.Pivot.SetPositionAndRotation(instance.Bone.position, instance.Bone.rotation);
+            // Scale the parent once so sampling the model cannot overwrite the height adjustment.
+            if (resized) instance.Pivot.localScale = Vector3.one * heightScale;
+        }
+        if (resized)
+        {
+            appliedHeightScale = heightScale;
+            Plugin.LogSource.LogInfo(FormattableString.Invariant(
+                $"ACTION_PROP_HEIGHT_SCALE id={actionId} scale={heightScale:F4}"));
+        }
     }
 
     internal void SyncCameraViews()
