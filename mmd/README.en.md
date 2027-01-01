@@ -82,7 +82,7 @@ Enable **Continue when blocked** under **Settings → More Actions → MMD** for
 
 Leg and toe IK retain UnityVMDPlayer's architecture with confirmed corrections to target accuracy, native reference axes and sampling state. The solve uses the character's actual bone segments and preserves authored crouching, raised feet, jumps, kneeling and hip motion. The plugin adds no leg stretching or floor snapping.
 
-If the motion author asks you to turn off IK, add `"disableLegIK": true` at the top level of that motion’s `action.json` and reload actions. The player uses the leg rotations in the VMD directly. Keep the default for motions that rely on foot IK for placement.
+In MMD 1.9.0 or later, if the motion author asks you to turn off IK, add `"disableLegIK": true` at the top level of that motion’s `action.json` and reload actions. The player uses the leg rotations in the VMD directly. Keep the default for motions that rely on foot IK for placement.
 
 The game adapter keeps separate center, groove, waist, upper-body and lower-body controls. It reads explicit zero foot translations and samples foot and toe IK switches at the playback time. Contact positions can still differ between models, and some sitting or hand/foot contact poses may clip through the floor. Character movement collision does not provide limb avoidance.
 
